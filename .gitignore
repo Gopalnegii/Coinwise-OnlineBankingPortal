@@ -1,0 +1,76 @@
+# =========================================================================
+# Coinwise Root .gitignore
+# =========================================================================
+
+# --- Environment & Sensitive Credentials (NEVER COMMIT) ---
+.env
+.env.*
+!.env.example
+*.secret
+*.pem
+*.key
+*.p12
+
+# --- Backend (Java / Spring Boot / Maven) ---
+target/
+**/target/
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+replay_pid*
+
+# --- Frontend (Angular / Node / TypeScript) ---
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+tmp/
+**/tmp/
+out-tsc/
+**/out-tsc/
+.angular/
+**/.angular/
+.sass-cache/
+coverage/
+**/coverage/
+
+# --- Logs ---
+*.log
+**/logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- IDEs & Editors ---
+.idea/
+**/.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.vscode/
+**/.vscode/
+.classpath
+.project
+.settings/
+*.sublime-workspace
+*.sublime-project
+
+# --- Operating System Files ---
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# --- Database & Backup Dumps ---
+*.dmp
+*.bak
+*.tmp
