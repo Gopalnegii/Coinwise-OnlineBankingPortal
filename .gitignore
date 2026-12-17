@@ -38,6 +38,7 @@ out-tsc/
 .sass-cache/
 coverage/
 **/coverage/
+*.tsbuildinfo
 
 # --- Logs ---
 *.log
