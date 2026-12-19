@@ -67,7 +67,7 @@ You can deploy using the included `render.yaml` Blueprint (**New + → Blueprint
    - Root Directory: `coinwise-backend`
    - Runtime: `Docker`
    - Health Check Path: `/v3/api-docs`
-   - Environment Variables: `SPRING_PROFILES_ACTIVE=prod`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION=86400000`, `CORS_ALLOWED_ORIGINS`, `SUPERADMIN_USERNAME`, `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`
+   - Environment Variables: `SPRING_PROFILES_ACTIVE=prod`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION=86400000`, `CORS_ALLOWED_ORIGINS`, `SUPERADMIN_USERNAME`, `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, `FRONTEND_URL`
 3. **Frontend (`coinwise-frontend`):**
    - Root Directory: `coinwise-frontend`
    - Build Command: `npm ci && npm run build`

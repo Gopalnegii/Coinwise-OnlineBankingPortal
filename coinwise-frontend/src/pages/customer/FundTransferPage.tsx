@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { bankAccountApi, transferApi } from '../../api/services';
@@ -6,9 +6,10 @@ import { useToast } from '../../context/ToastContext';
 import type { AccountLookupResponse, AccountResponse, TransactionResponse } from '../../types/api';
 import { formatAmount, formatDateTime } from '../../utils/format';
 
-type Step = 'FORM' | 'CONFIRM' | 'RECEIPT';
+type Step = 'FORM' | 'VERIFY' | 'RECEIPT';
 
 const PRESET_AMOUNTS = [500, 1000, 5000];
+const RESEND_COOLDOWN_SECONDS = 45;
 
 function createIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -34,6 +35,14 @@ export const FundTransferPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [receipt, setReceipt] = useState<TransactionResponse | null>(null);
 
+  // OTP state
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [maskedEmail, setMaskedEmail] = useState('');
+  const [emailDelivered, setEmailDelivered] = useState(true);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+
   const loadAccount = () => {
     bankAccountApi.getMyAccount().then((res) => {
       if (res.success && res.data) setMyAccount(res.data);
@@ -43,6 +52,14 @@ export const FundTransferPage: React.FC = () => {
   useEffect(() => {
     loadAccount();
   }, []);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   const receiverError = !receiverAccountNumber.trim()
     ? 'Receiver account number is required.'
@@ -66,7 +83,27 @@ export const FundTransferPage: React.FC = () => {
     ? 'Description cannot exceed 255 characters.'
     : '';
 
-  const handleReview = async (e: React.FormEvent) => {
+  const requestOtpForTransfer = async (trimmedReceiver: string, transferAmount: number) => {
+    const otpRes = await transferApi.sendOtp({
+      receiverAccountNumber: trimmedReceiver,
+      amount: transferAmount
+    });
+    if (otpRes.success && otpRes.data) {
+      setMaskedEmail(otpRes.data.maskedEmail);
+      setEmailDelivered(otpRes.data.emailDelivered);
+      setOtpDigits(['', '', '', '', '', '']);
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+      showToast(
+        otpRes.data.emailDelivered
+          ? `Verification code sent to ${otpRes.data.maskedEmail}`
+          : 'OTP generated (email provider not configured on server)',
+        otpRes.data.emailDelivered ? 'success' : 'info'
+      );
+      window.setTimeout(() => otpInputRefs.current[0]?.focus(), 80);
+    }
+  };
+
+  const handleReviewAndSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
     setErrorMessage('');
@@ -89,7 +126,8 @@ export const FundTransferPage: React.FC = () => {
         }
         setVerifiedReceiver(lookupRes.data);
         setIdempotencyKey(createIdempotencyKey());
-        setStep('CONFIRM');
+        await requestOtpForTransfer(trimmedReceiver, parsedAmount);
+        setStep('VERIFY');
       }
     } catch (err) {
       setErrorMessage(
@@ -102,7 +140,67 @@ export const FundTransferPage: React.FC = () => {
     }
   };
 
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || resending) return;
+    setResending(true);
+    setErrorMessage('');
+    try {
+      await requestOtpForTransfer(receiverAccountNumber.trim(), parsedAmount);
+    } catch (err) {
+      setErrorMessage(err instanceof ApiError ? err.message : 'Failed to resend OTP.');
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleOtpChange = (index: number, value: string) => {
+    const digitsOnly = value.replace(/\D/g, '');
+    if (!digitsOnly) {
+      setOtpDigits((prev) => {
+        const next = [...prev];
+        next[index] = '';
+        return next;
+      });
+      return;
+    }
+
+    // Support pasting full 6-digit code
+    if (digitsOnly.length > 1) {
+      const sliced = digitsOnly.slice(0, 6).split('');
+      const next = ['', '', '', '', '', ''];
+      sliced.forEach((d, i) => {
+        next[i] = d;
+      });
+      setOtpDigits(next);
+      const focusIndex = Math.min(sliced.length, 5);
+      otpInputRefs.current[focusIndex]?.focus();
+      return;
+    }
+
+    setOtpDigits((prev) => {
+      const next = [...prev];
+      next[index] = digitsOnly;
+      return next;
+    });
+    if (index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const otpCode = otpDigits.join('');
+
   const handleConfirmTransfer = async () => {
+    if (otpCode.length !== 6) {
+      setErrorMessage('Please enter the complete 6-digit verification code.');
+      return;
+    }
+
     setLoading(true);
     setErrorMessage('');
 
@@ -111,7 +209,8 @@ export const FundTransferPage: React.FC = () => {
         {
           receiverAccountNumber: receiverAccountNumber.trim(),
           amount: parsedAmount,
-          description: description.trim() || undefined
+          description: description.trim() || undefined,
+          otp: otpCode
         },
         idempotencyKey
       );
@@ -124,7 +223,7 @@ export const FundTransferPage: React.FC = () => {
     } catch (err) {
       const msg = err instanceof ApiError
         ? err.message
-        : 'Transfer failed. Please verify the receiver account and your balance.';
+        : 'Transfer failed. Please verify the OTP and your balance.';
       setErrorMessage(msg);
       showToast(msg, 'error');
     } finally {
@@ -138,25 +237,27 @@ export const FundTransferPage: React.FC = () => {
     setIdempotencyKey('');
     setAmount('');
     setDescription('');
+    setOtpDigits(['', '', '', '', '', '']);
+    setMaskedEmail('');
+    setResendCooldown(0);
     setSubmitted(false);
     setErrorMessage('');
     setReceipt(null);
     setStep('FORM');
   };
 
-  const stepIndex = step === 'FORM' ? 1 : step === 'CONFIRM' ? 2 : 3;
+  const stepIndex = step === 'FORM' ? 1 : step === 'VERIFY' ? 2 : 3;
 
   return (
     <div className="transfer-container">
       <div className="page-header">
         <div>
           <h2>Internal Fund Transfer</h2>
-          <p className="subtitle">Transfer money securely to any Coinwise bank account instantly.</p>
+          <p className="subtitle">Transfer money securely with recipient verification and email OTP.</p>
         </div>
       </div>
 
       <div className="transfer-card card">
-        {/* Step Progress Indicator */}
         <div className="transfer-stepper" aria-label="Transfer progress">
           <div className={`step-item${stepIndex === 1 ? ' active' : ' done'}`}>
             <span className="step-circle">{stepIndex > 1 ? '✓' : '1'}</span>
@@ -165,7 +266,7 @@ export const FundTransferPage: React.FC = () => {
           <div className={`step-line${stepIndex > 1 ? ' done' : ''}`} />
           <div className={`step-item${stepIndex === 2 ? ' active' : stepIndex > 2 ? ' done' : ''}`}>
             <span className="step-circle">{stepIndex > 2 ? '✓' : '2'}</span>
-            <span>Review</span>
+            <span>Verify &amp; OTP</span>
           </div>
           <div className={`step-line${stepIndex > 2 ? ' done' : ''}`} />
           <div className={`step-item${stepIndex === 3 ? ' active' : ''}`}>
@@ -193,13 +294,13 @@ export const FundTransferPage: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleReview} noValidate>
+            <form onSubmit={handleReviewAndSendOtp} noValidate>
               <div className="form-group">
                 <label htmlFor="receiverAccountNumber">Receiver Account Number</label>
                 <input
                   id="receiverAccountNumber"
                   type="text"
-                  className={`form-control${submitted && receiverError ? ' is-invalid' : ''}`}
+                  className={`form-control font-mono${submitted && receiverError ? ' is-invalid' : ''}`}
                   value={receiverAccountNumber}
                   onChange={(e) => setReceiverAccountNumber(e.target.value)}
                   placeholder="e.g. CW1000000002"
@@ -264,24 +365,24 @@ export const FundTransferPage: React.FC = () => {
                   disabled={verifying || exceedsBalance || myAccount?.balance === 0}
                 >
                   {verifying && <span className="spinner" />}
-                  <span>{verifying ? 'Verifying Account...' : 'Continue to Review →'}</span>
+                  <span>{verifying ? 'Verifying & Sending OTP...' : 'Continue & Send OTP →'}</span>
                 </button>
               </div>
             </form>
           </div>
         )}
 
-        {step === 'CONFIRM' && (
+        {step === 'VERIFY' && (
           <div className="confirmation-step">
             <div className="step-title">
-              <h3>Review Transfer Details</h3>
-              <p className="subtitle">Please verify the receiver and amount before confirming the transfer.</p>
+              <h3>Review &amp; Authorize Transfer</h3>
+              <p className="subtitle">Confirm recipient details and enter the 6-digit code from your email.</p>
             </div>
 
             <div className="review-details-box">
               <div className="review-row">
                 <span className="label">From Account</span>
-                <span className="val">{myAccount?.accountNumber}</span>
+                <span className="val font-mono">{myAccount?.accountNumber}</span>
               </div>
               <div className="review-row">
                 <span className="label">To Account</span>
@@ -305,6 +406,50 @@ export const FundTransferPage: React.FC = () => {
               )}
             </div>
 
+            <div className="otp-section">
+              <div className="otp-section-title">Email Verification Code</div>
+              <div className="otp-section-sub">
+                {emailDelivered
+                  ? <>We sent a 6-digit code to <strong>{maskedEmail}</strong> (valid for 5 min).</>
+                  : <>Email delivery is not configured yet. Please configure <code>BREVO_API_KEY</code> on the server.</>}
+              </div>
+
+              <div className="otp-grid">
+                {otpDigits.map((digit, index) => (
+                  <input
+                    key={index}
+                    ref={(el) => {
+                      otpInputRefs.current[index] = el;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="otp-digit"
+                    value={digit}
+                    onChange={(e) => handleOtpChange(index, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                    aria-label={`OTP digit ${index + 1}`}
+                  />
+                ))}
+              </div>
+
+              <div className="otp-resend-row">
+                Didn&apos;t receive the code?{' '}
+                <button
+                  type="button"
+                  className="otp-resend-btn"
+                  disabled={resendCooldown > 0 || resending}
+                  onClick={handleResendOtp}
+                >
+                  {resending
+                    ? 'Sending...'
+                    : resendCooldown > 0
+                      ? `Resend in ${resendCooldown}s`
+                      : 'Resend code'}
+                </button>
+              </div>
+            </div>
+
             {errorMessage && (
               <div className="alert alert-danger" style={{ marginBottom: 20, fontSize: 13 }}>
                 {errorMessage}
@@ -315,9 +460,14 @@ export const FundTransferPage: React.FC = () => {
               <button type="button" className="btn btn-secondary" onClick={() => setStep('FORM')} disabled={loading}>
                 ← Edit Details
               </button>
-              <button type="button" className="btn btn-primary" onClick={handleConfirmTransfer} disabled={loading}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleConfirmTransfer}
+                disabled={loading || otpCode.length !== 6}
+              >
                 {loading && <span className="spinner" />}
-                <span>{loading ? 'Processing Transfer...' : 'Confirm & Send Money'}</span>
+                <span>{loading ? 'Authorizing...' : 'Confirm & Send Money'}</span>
               </button>
             </div>
           </div>
@@ -332,7 +482,7 @@ export const FundTransferPage: React.FC = () => {
             </div>
 
             <h3>Transfer Successful!</h3>
-            <p className="subtitle">Your internal transfer has been processed and confirmed by the bank.</p>
+            <p className="subtitle">Your internal transfer has been verified and processed.</p>
 
             <div className="receipt-box">
               <div className="receipt-row">

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, wakeUpServer } from '../../api/client';
+import { AuthBrandPanel } from '../../components/AuthBrandPanel';
 import { getDashboardPath, useAuth } from '../../context/AuthContext';
 
 export const LoginPage: React.FC = () => {
@@ -16,7 +17,6 @@ export const LoginPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    // Silently wake up free-tier Render backend while the user types credentials
     wakeUpServer();
   }, []);
 
@@ -38,9 +38,7 @@ export const LoginPage: React.FC = () => {
     setErrorMessage('');
     setSlowWakeMessage(false);
 
-    if (usernameError || passwordError) {
-      return;
-    }
+    if (usernameError || passwordError) return;
 
     setLoading(true);
     const wakeTimer = window.setTimeout(() => {
@@ -68,104 +66,108 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="login-wrapper">
-      <div className="login-card">
-        <div className="brand-header">
-          <div className="logo-icon">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v4M12 14v4M16 14v4" />
-            </svg>
-          </div>
-          <h1>COINWISE</h1>
-          <p className="subtitle">SECURE ONLINE BANKING PORTAL</p>
-        </div>
+    <div className="auth-split">
+      <AuthBrandPanel />
 
-        {errorMessage && (
-          <div className="alert alert-danger" style={{ marginBottom: 20, textAlign: 'center', fontSize: 13 }}>
-            {errorMessage}
-          </div>
-        )}
-
-        {loading && slowWakeMessage && (
-          <div className="alert alert-info" style={{ marginBottom: 20, textAlign: 'center', fontSize: 13 }}>
-            Waking up server, please wait (~30s)...
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
-            <label htmlFor="username">Username or Email</label>
-            <input
-              id="username"
-              type="text"
-              className={`form-control${submitted && usernameError ? ' is-invalid' : ''}`}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Enter username or email"
-              autoComplete="username"
-            />
-            {submitted && usernameError && <div className="error-message">{usernameError}</div>}
+      <div className="auth-form-panel">
+        <div className="auth-form-box">
+          <div className="auth-form-header">
+            <h1>Sign in</h1>
+            <p>Access your Coinwise account securely.</p>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <div className="password-input-wrapper">
+          {errorMessage && (
+            <div className="alert alert-danger" style={{ marginBottom: 18, fontSize: 13 }}>
+              {errorMessage}
+            </div>
+          )}
+
+          {loading && slowWakeMessage && (
+            <div className="alert alert-info" style={{ marginBottom: 18, fontSize: 13 }}>
+              Waking up server, please wait (~30s)...
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="form-group">
+              <label htmlFor="username">Username or Email</label>
               <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                className={`form-control${submitted && passwordError ? ' is-invalid' : ''}`}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                autoComplete="current-password"
+                id="username"
+                type="text"
+                className={`form-control${submitted && usernameError ? ' is-invalid' : ''}`}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="name@company.com"
+                autoComplete="username"
               />
+              {submitted && usernameError && <div className="error-message">{usernameError}</div>}
+            </div>
+
+            <div className="form-group">
+              <div className="label-row">
+                <label htmlFor="password">Password</label>
+                <Link to="/forgot-password" className="link-subtle">
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="password-input-wrapper">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  className={`form-control${submitted && passwordError ? ' is-invalid' : ''}`}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  className="btn-toggle-pw"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+              {submitted && passwordError && <div className="error-message">{passwordError}</div>}
+            </div>
+
+            <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
+              {loading && <span className="spinner" />}
+              <span>{loading ? 'Signing in...' : 'Sign in'}</span>
+            </button>
+          </form>
+
+          <div className="demo-autofill">
+            <div className="demo-autofill-label">Demo Accounts</div>
+            <div className="demo-autofill-btns">
               <button
                 type="button"
-                className="btn-toggle-pw"
-                onClick={() => setShowPassword((prev) => !prev)}
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setUsername('john.doe');
+                  setPassword('Customer@123');
+                  setErrorMessage('');
+                }}
               >
-                {showPassword ? 'Hide' : 'Show'}
+                Customer
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setUsername('officer1');
+                  setPassword('Officer@123');
+                  setErrorMessage('');
+                }}
+              >
+                Bank Officer
               </button>
             </div>
-            {submitted && passwordError && <div className="error-message">{passwordError}</div>}
           </div>
 
-          <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-            {loading && <span className="spinner" />}
-            <span>{loading ? 'Signing In...' : 'Log On'}</span>
-          </button>
-        </form>
-
-        <div className="demo-autofill">
-          <div className="demo-autofill-label">Quick Demo Access</div>
-          <div className="demo-autofill-btns">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setUsername('john.doe');
-                setPassword('Customer@123');
-                setErrorMessage('');
-              }}
-            >
-              Fill Customer
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setUsername('officer1');
-                setPassword('Officer@123');
-                setErrorMessage('');
-              }}
-            >
-              Fill Officer
-            </button>
+          <div className="login-footer" style={{ marginTop: 22, paddingTop: 14 }}>
+            <p>Protected by JWT authentication &amp; rate limiting.</p>
           </div>
-        </div>
-
-        <div className="login-footer">
-          <p>By logging in, you agree to our Terms of Use and Security Policy.</p>
         </div>
       </div>
     </div>

@@ -124,4 +124,16 @@ export interface TransferRequest {
   receiverAccountNumber: string;
   amount: number;
   description?: string;
+  otp: string;
+}
+
+export interface TransferOtpRequest {
+  receiverAccountNumber: string;
+  amount: number;
+}
+
+export interface TransferOtpResponse {
+  maskedEmail: string;
+  expiresInSeconds: number;
+  emailDelivered: boolean;
 }

@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { transactionApi } from '../../api/services';
+import { bankAccountApi, customerApi, transactionApi } from '../../api/services';
 import { EmptyState, TableSkeleton } from '../../components/UiFeedback';
 import { useToast } from '../../context/ToastContext';
-import type { TransactionResponse } from '../../types/api';
-import { exportTransactionsCsv } from '../../utils/csv';
+import type { AccountResponse, CustomerResponse, TransactionResponse } from '../../types/api';
+import { downloadCustomerStatementPdf } from '../../utils/pdfStatement';
 import { formatAmount, formatDateTime } from '../../utils/format';
 
 export const TransactionHistoryPage: React.FC = () => {
   const { showToast } = useToast();
 
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
+  const [customer, setCustomer] = useState<CustomerResponse | null>(null);
+  const [account, setAccount] = useState<AccountResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
@@ -21,6 +23,20 @@ export const TransactionHistoryPage: React.FC = () => {
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLastPage, setIsLastPage] = useState(true);
+
+  useEffect(() => {
+    customerApi.getMyProfile()
+      .then((res) => {
+        if (res.success && res.data) setCustomer(res.data);
+      })
+      .catch(() => {});
+
+    bankAccountApi.getMyAccount()
+      .then((res) => {
+        if (res.success && res.data) setAccount(res.data);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -59,13 +75,19 @@ export const TransactionHistoryPage: React.FC = () => {
     setCurrentPage(0);
   };
 
-  const handleExportCsv = () => {
+  const handleDownloadPdf = () => {
     if (transactions.length === 0) {
       showToast('No transactions to export.', 'info');
       return;
     }
-    exportTransactionsCsv(transactions, `coinwise-statement-page-${currentPage + 1}.csv`, true);
-    showToast('Statement downloaded as CSV.', 'success');
+    downloadCustomerStatementPdf({
+      transactions,
+      customer,
+      account,
+      startDate: appliedStart || undefined,
+      endDate: appliedEnd || undefined
+    });
+    showToast('Account statement downloaded as PDF.', 'success');
   };
 
   return (
@@ -75,8 +97,13 @@ export const TransactionHistoryPage: React.FC = () => {
           <h2>Transaction History</h2>
           <p className="subtitle">Complete audit trail of internal funds transferred and received.</p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
-          Export CSV
+        <button type="button" className="btn btn-primary btn-sm" onClick={handleDownloadPdf}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>Download Statement (PDF)</span>
         </button>
       </div>
 

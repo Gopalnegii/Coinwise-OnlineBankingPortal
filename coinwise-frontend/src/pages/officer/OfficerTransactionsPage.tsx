@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { transactionApi } from '../../api/services';
 import { EmptyState, TableSkeleton } from '../../components/UiFeedback';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import type { TransactionResponse } from '../../types/api';
-import { exportTransactionsCsv } from '../../utils/csv';
+import { downloadAuditReportPdf } from '../../utils/pdfStatement';
 import { formatAmount, formatDateTime } from '../../utils/format';
 
 export const OfficerTransactionsPage: React.FC = () => {
+  const { user } = useAuth();
   const { showToast } = useToast();
 
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
@@ -58,13 +60,18 @@ export const OfficerTransactionsPage: React.FC = () => {
     setCurrentPage(0);
   };
 
-  const handleExportCsv = () => {
+  const handleDownloadPdf = () => {
     if (transactions.length === 0) {
       showToast('No transactions to export.', 'info');
       return;
     }
-    exportTransactionsCsv(transactions, `coinwise-audit-page-${currentPage + 1}.csv`, false);
-    showToast('Audit log exported as CSV.', 'success');
+    downloadAuditReportPdf({
+      transactions,
+      startDate: appliedStart || undefined,
+      endDate: appliedEnd || undefined,
+      generatedBy: user ? `${user.username} (${user.role.replace('_', ' ')})` : undefined
+    });
+    showToast('Audit report downloaded as PDF.', 'success');
   };
 
   return (
@@ -74,8 +81,13 @@ export const OfficerTransactionsPage: React.FC = () => {
           <h2>Portal Transactions Audit</h2>
           <p className="subtitle">Complete administrative view of all completed fund transfers across the system.</p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
-          Export CSV
+        <button type="button" className="btn btn-primary btn-sm" onClick={handleDownloadPdf}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>Download Report (PDF)</span>
         </button>
       </div>
 

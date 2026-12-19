@@ -47,6 +47,14 @@ services:
         value: admin@coinwise.com
       - key: SUPERADMIN_PASSWORD
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: Coinwise Bank
+      - key: FRONTEND_URL
+        value: https://coinwise-online-banking-portal.vercel.app
 
   - type: web
     name: coinwise-frontend

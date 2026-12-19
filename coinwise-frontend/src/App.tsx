@@ -7,7 +7,9 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { AdminOfficersPage } from './pages/admin/AdminOfficersPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage';
 import { CustomerProfilePage } from './pages/customer/CustomerProfilePage';
 import { FundTransferPage } from './pages/customer/FundTransferPage';
@@ -30,6 +32,8 @@ export const App: React.FC = () => {
             <Routes>
               <Route element={<GuestRoute />}>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
               </Route>
 
               <Route element={<ProtectedRoute />}>

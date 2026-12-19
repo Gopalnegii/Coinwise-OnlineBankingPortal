@@ -12,6 +12,8 @@ import type {
   LoginRequest,
   PageResponse,
   TransactionResponse,
+  TransferOtpRequest,
+  TransferOtpResponse,
   TransferRequest,
   UpdateCustomerRequest,
   UserResponse
@@ -34,6 +36,16 @@ export const authApi = {
     apiRequest<ApiResponse<AuthResponse>>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload)
+    }),
+  forgotPassword: (email: string) =>
+    apiRequest<ApiResponse<null>>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email })
+    }),
+  resetPassword: (token: string, newPassword: string) =>
+    apiRequest<ApiResponse<null>>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword })
     })
 };
 
@@ -93,6 +105,11 @@ export const transactionApi = {
 };
 
 export const transferApi = {
+  sendOtp: (payload: TransferOtpRequest) =>
+    apiRequest<ApiResponse<TransferOtpResponse>>('/transfers/otp', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
   initiate: (payload: TransferRequest, idempotencyKey?: string) =>
     apiRequest<ApiResponse<TransactionResponse>>('/transfers', {
       method: 'POST',

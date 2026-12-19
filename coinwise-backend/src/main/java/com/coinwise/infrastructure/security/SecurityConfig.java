@@ -73,7 +73,11 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         // Public Endpoints
-                        .requestMatchers("/api/auth/login").permitAll()
+                        .requestMatchers(
+                                "/api/auth/login",
+                                "/api/auth/forgot-password",
+                                "/api/auth/reset-password"
+                        ).permitAll()
                         .requestMatchers(
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
@@ -93,7 +97,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/accounts/**").hasAnyRole("BANK_OFFICER", "SUPER_ADMIN")
 
                         // Fund Transfer Endpoints
-                        .requestMatchers("/api/transfers").hasRole("CUSTOMER")
+                        .requestMatchers("/api/transfers/**").hasRole("CUSTOMER")
 
                         // Transaction History Endpoints
                         .requestMatchers("/api/transactions/me/**").hasRole("CUSTOMER")
