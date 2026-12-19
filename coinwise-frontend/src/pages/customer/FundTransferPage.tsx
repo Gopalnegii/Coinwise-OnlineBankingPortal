@@ -2,17 +2,29 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { bankAccountApi, transferApi } from '../../api/services';
-import type { AccountResponse, TransactionResponse } from '../../types/api';
+import { useToast } from '../../context/ToastContext';
+import type { AccountLookupResponse, AccountResponse, TransactionResponse } from '../../types/api';
 import { formatAmount, formatDateTime } from '../../utils/format';
 
 type Step = 'FORM' | 'CONFIRM' | 'RECEIPT';
 
+function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `cw-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export const FundTransferPage: React.FC = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [myAccount, setMyAccount] = useState<AccountResponse | null>(null);
   const [step, setStep] = useState<Step>('FORM');
   const [receiverAccountNumber, setReceiverAccountNumber] = useState('');
+  const [verifiedReceiver, setVerifiedReceiver] = useState<AccountLookupResponse | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState('');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -47,13 +59,40 @@ export const FundTransferPage: React.FC = () => {
     ? 'Description cannot exceed 255 characters.'
     : '';
 
-  const handleReview = (e: React.FormEvent) => {
+  const handleReview = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
     setErrorMessage('');
 
     if (receiverError || amountError || descriptionError) return;
-    setStep('CONFIRM');
+
+    const trimmedReceiver = receiverAccountNumber.trim();
+    if (myAccount && trimmedReceiver.toUpperCase() === myAccount.accountNumber.toUpperCase()) {
+      setErrorMessage('Sender and receiver accounts must be different.');
+      return;
+    }
+
+    setVerifying(true);
+    try {
+      const lookupRes = await bankAccountApi.lookup(trimmedReceiver);
+      if (lookupRes.success && lookupRes.data) {
+        if (lookupRes.data.status !== 'ACTIVE') {
+          setErrorMessage(`Receiver account is ${lookupRes.data.status}. Only active accounts can receive funds.`);
+          return;
+        }
+        setVerifiedReceiver(lookupRes.data);
+        setIdempotencyKey(createIdempotencyKey());
+        setStep('CONFIRM');
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not verify receiver account. Please check the account number.'
+      );
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const handleConfirmTransfer = async () => {
@@ -61,22 +100,26 @@ export const FundTransferPage: React.FC = () => {
     setErrorMessage('');
 
     try {
-      const res = await transferApi.initiate({
-        receiverAccountNumber: receiverAccountNumber.trim(),
-        amount: parsedAmount,
-        description: description.trim() || undefined
-      });
+      const res = await transferApi.initiate(
+        {
+          receiverAccountNumber: receiverAccountNumber.trim(),
+          amount: parsedAmount,
+          description: description.trim() || undefined
+        },
+        idempotencyKey
+      );
       if (res.success && res.data) {
         setReceipt(res.data);
         setStep('RECEIPT');
+        showToast(`₹${formatAmount(res.data.amount)} sent successfully!`, 'success');
         loadAccount();
       }
     } catch (err) {
-      if (err instanceof ApiError) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage('Transfer failed. Please verify the receiver account and your balance.');
-      }
+      const msg = err instanceof ApiError
+        ? err.message
+        : 'Transfer failed. Please verify the receiver account and your balance.';
+      setErrorMessage(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -84,6 +127,8 @@ export const FundTransferPage: React.FC = () => {
 
   const handleReset = () => {
     setReceiverAccountNumber('');
+    setVerifiedReceiver(null);
+    setIdempotencyKey('');
     setAmount('');
     setDescription('');
     setSubmitted(false);
@@ -165,8 +210,9 @@ export const FundTransferPage: React.FC = () => {
               </div>
 
               <div className="form-actions">
-                <button type="submit" className="btn btn-primary" disabled={myAccount?.balance === 0}>
-                  Continue to Review →
+                <button type="submit" className="btn btn-primary" disabled={verifying || myAccount?.balance === 0}>
+                  {verifying && <span className="spinner" />}
+                  <span>{verifying ? 'Verifying Account...' : 'Continue to Review →'}</span>
                 </button>
               </div>
             </form>
@@ -187,8 +233,14 @@ export const FundTransferPage: React.FC = () => {
               </div>
               <div className="review-row">
                 <span className="label">To Account</span>
-                <span className="val font-mono">{receiverAccountNumber}</span>
+                <span className="val font-mono">{verifiedReceiver?.accountNumber || receiverAccountNumber}</span>
               </div>
+              {verifiedReceiver && (
+                <div className="review-row">
+                  <span className="label">Verified Recipient</span>
+                  <span className="val text-success">{verifiedReceiver.maskedName} ✓</span>
+                </div>
+              )}
               <div className="review-row">
                 <span className="label">Transfer Amount</span>
                 <span className="val amount-val">₹{formatAmount(parsedAmount)}</span>

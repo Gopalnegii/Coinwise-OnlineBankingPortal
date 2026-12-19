@@ -1,6 +1,7 @@
 package com.coinwise.application.services;
 
 import com.coinwise.application.dto.request.CreateAccountRequest;
+import com.coinwise.application.dto.response.AccountLookupResponse;
 import com.coinwise.application.dto.response.AccountResponse;
 import com.coinwise.application.dto.response.BalanceResponse;
 import com.coinwise.domain.enums.RoleType;
@@ -113,6 +114,40 @@ public class BankAccountService {
     public BalanceResponse getMyBalance(String username) {
         AccountResponse myAccount = getMyAccount(username);
         return new BalanceResponse(myAccount.getAccountNumber(), myAccount.getBalance(), myAccount.getStatus());
+    }
+
+    @Transactional(readOnly = true)
+    public AccountLookupResponse lookupAccount(String accountNumber) {
+        String normalized = accountNumber == null ? "" : accountNumber.trim();
+        BankAccountEntity account = bankAccountRepository.findByAccountNumber(normalized)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found with account number: " + normalized));
+
+        return new AccountLookupResponse(
+                account.getAccountNumber(),
+                maskCustomerName(account.getCustomer().getFullName()),
+                account.getStatus()
+        );
+    }
+
+    private String maskCustomerName(String fullName) {
+        if (fullName == null || fullName.isBlank()) {
+            return "Verified Account Holder";
+        }
+        String[] parts = fullName.trim().split("\\s+");
+        StringBuilder masked = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            String part = parts[i];
+            if (i > 0) {
+                masked.append(' ');
+            }
+            if (part.length() <= 2) {
+                masked.append(part.charAt(0)).append('*');
+            } else {
+                masked.append(part.substring(0, 2))
+                      .append("*".repeat(Math.min(part.length() - 2, 4)));
+            }
+        }
+        return masked.toString();
     }
 
     private String generateUniqueAccountNumber() {

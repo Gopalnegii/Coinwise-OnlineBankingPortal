@@ -86,7 +86,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/customers/**").hasAnyRole("BANK_OFFICER", "SUPER_ADMIN")
 
                         // Bank Account Endpoints
-                        .requestMatchers("/api/accounts/me").hasRole("CUSTOMER")
+                        .requestMatchers("/api/accounts/me", "/api/accounts/me/balance").hasRole("CUSTOMER")
+                        .requestMatchers("/api/accounts/lookup").hasAnyRole("CUSTOMER", "BANK_OFFICER", "SUPER_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/accounts").hasAnyRole("BANK_OFFICER", "SUPER_ADMIN")
                         .requestMatchers("/api/accounts/{id}/balance").authenticated()
                         .requestMatchers("/api/accounts/**").hasAnyRole("BANK_OFFICER", "SUPER_ADMIN")

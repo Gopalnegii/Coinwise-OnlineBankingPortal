@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiError } from '../../api/client';
+import { ApiError, wakeUpServer } from '../../api/client';
 import { getDashboardPath, useAuth } from '../../context/AuthContext';
 
 export const LoginPage: React.FC = () => {
@@ -12,7 +12,13 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [slowWakeMessage, setSlowWakeMessage] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    // Silently wake up free-tier Render backend while the user types credentials
+    wakeUpServer();
+  }, []);
 
   const usernameError = !username.trim()
     ? 'Username or email is required.'
@@ -30,12 +36,17 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setSubmitted(true);
     setErrorMessage('');
+    setSlowWakeMessage(false);
 
     if (usernameError || passwordError) {
       return;
     }
 
     setLoading(true);
+    const wakeTimer = window.setTimeout(() => {
+      setSlowWakeMessage(true);
+    }, 3000);
+
     try {
       const userData = await login({ username: username.trim(), password });
       navigate(getDashboardPath(userData.role), { replace: true });
@@ -50,6 +61,8 @@ export const LoginPage: React.FC = () => {
         setErrorMessage('Unable to connect to Coinwise server. Please try again.');
       }
     } finally {
+      window.clearTimeout(wakeTimer);
+      setSlowWakeMessage(false);
       setLoading(false);
     }
   };
@@ -70,6 +83,12 @@ export const LoginPage: React.FC = () => {
         {errorMessage && (
           <div className="alert alert-danger" style={{ marginBottom: 20, textAlign: 'center', fontSize: 13 }}>
             {errorMessage}
+          </div>
+        )}
+
+        {loading && slowWakeMessage && (
+          <div className="alert alert-info" style={{ marginBottom: 20, textAlign: 'center', fontSize: 13 }}>
+            Waking up server, please wait (~30s)...
           </div>
         )}
 

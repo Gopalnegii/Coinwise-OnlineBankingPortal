@@ -1,20 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { transactionApi } from '../../api/services';
+import { useToast } from '../../context/ToastContext';
 import type { TransactionResponse } from '../../types/api';
+import { exportTransactionsCsv } from '../../utils/csv';
 import { formatAmount, formatDateTime } from '../../utils/format';
 
 export const TransactionHistoryPage: React.FC = () => {
+  const { showToast } = useToast();
+
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [appliedStart, setAppliedStart] = useState('');
+  const [appliedEnd, setAppliedEnd] = useState('');
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLastPage, setIsLastPage] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    transactionApi.getMyTransactions(currentPage, pageSize)
+    transactionApi.getMyTransactions(currentPage, pageSize, appliedStart || undefined, appliedEnd || undefined)
       .then((res) => {
         if (res.success && res.data) {
           setTransactions(res.data.content);
@@ -23,9 +31,40 @@ export const TransactionHistoryPage: React.FC = () => {
           setIsLastPage(res.data.last);
         }
       })
-      .catch(() => {})
+      .catch(() => showToast('Failed to load transactions.', 'error'))
       .finally(() => setLoading(false));
-  }, [currentPage, pageSize]);
+  }, [currentPage, pageSize, appliedStart, appliedEnd, showToast]);
+
+  const handleApplyFilter = () => {
+    if ((startDate && !endDate) || (!startDate && endDate)) {
+      showToast('Please select both start and end dates.', 'info');
+      return;
+    }
+    if (startDate && endDate && startDate > endDate) {
+      showToast('Start date cannot be after end date.', 'error');
+      return;
+    }
+    setCurrentPage(0);
+    setAppliedStart(startDate);
+    setAppliedEnd(endDate);
+  };
+
+  const handleClearFilter = () => {
+    setStartDate('');
+    setEndDate('');
+    setAppliedStart('');
+    setAppliedEnd('');
+    setCurrentPage(0);
+  };
+
+  const handleExportCsv = () => {
+    if (transactions.length === 0) {
+      showToast('No transactions to export.', 'info');
+      return;
+    }
+    exportTransactionsCsv(transactions, `coinwise-statement-page-${currentPage + 1}.csv`, true);
+    showToast('Statement downloaded as CSV.', 'success');
+  };
 
   return (
     <div className="page-stack">
@@ -34,12 +73,40 @@ export const TransactionHistoryPage: React.FC = () => {
           <h2>Transaction History</h2>
           <p className="subtitle">Complete audit trail of internal funds transferred and received.</p>
         </div>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
+          Export CSV
+        </button>
       </div>
 
       <div className="card table-card">
         <div className="toolbar">
-          <div>
-            <span className="toolbar-label">PAGE SIZE:</span>
+          <div className="filter-group">
+            <input
+              type="date"
+              className="select-control"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              aria-label="Start date"
+            />
+            <span className="text-secondary">to</span>
+            <input
+              type="date"
+              className="select-control"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              aria-label="End date"
+            />
+            <button type="button" className="btn btn-primary btn-xs" onClick={handleApplyFilter}>
+              Filter
+            </button>
+            {(appliedStart || appliedEnd) && (
+              <button type="button" className="btn btn-secondary btn-xs" onClick={handleClearFilter}>
+                Clear
+              </button>
+            )}
+          </div>
+
+          <div className="toolbar-right">
             <select
               value={pageSize}
               onChange={(e) => {
@@ -47,14 +114,15 @@ export const TransactionHistoryPage: React.FC = () => {
                 setCurrentPage(0);
               }}
               className="select-control"
+              aria-label="Page size"
             >
-              <option value={5}>5 records</option>
-              <option value={10}>10 records</option>
-              <option value={20}>20 records</option>
+              <option value={5}>5 / page</option>
+              <option value={10}>10 / page</option>
+              <option value={20}>20 / page</option>
             </select>
-          </div>
-          <div className="record-count">
-            Total Transactions: <strong>{totalElements}</strong>
+            <div className="record-count">
+              Total: <strong>{totalElements}</strong>
+            </div>
           </div>
         </div>
 

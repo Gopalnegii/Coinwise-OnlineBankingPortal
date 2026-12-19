@@ -1,5 +1,6 @@
 import { apiRequest } from './client';
 import type {
+  AccountLookupResponse,
   AccountResponse,
   ApiResponse,
   AuthResponse,
@@ -15,6 +16,18 @@ import type {
   UpdateCustomerRequest,
   UserResponse
 } from '../types/api';
+
+function buildDateParams(page: number, size: number, startDate?: string, endDate?: string): string {
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size)
+  });
+  if (startDate && endDate) {
+    params.set('startDate', `${startDate}T00:00:00`);
+    params.set('endDate', `${endDate}T23:59:59`);
+  }
+  return params.toString();
+}
 
 export const authApi = {
   login: (payload: LoginRequest) =>
@@ -45,6 +58,10 @@ export const customerApi = {
 export const bankAccountApi = {
   getMyAccount: () => apiRequest<ApiResponse<AccountResponse>>('/accounts/me'),
   getMyBalance: () => apiRequest<ApiResponse<BalanceResponse>>('/accounts/me/balance'),
+  lookup: (accountNumber: string) =>
+    apiRequest<ApiResponse<AccountLookupResponse>>(
+      `/accounts/lookup?accountNumber=${encodeURIComponent(accountNumber.trim())}`
+    ),
   create: (payload: CreateAccountRequest) =>
     apiRequest<ApiResponse<AccountResponse>>('/accounts', {
       method: 'POST',
@@ -65,16 +82,21 @@ export const officerApi = {
 };
 
 export const transactionApi = {
-  getMyTransactions: (page = 0, size = 10) =>
-    apiRequest<ApiResponse<PageResponse<TransactionResponse>>>(`/transactions/me?page=${page}&size=${size}`),
-  getAll: (page = 0, size = 10) =>
-    apiRequest<ApiResponse<PageResponse<TransactionResponse>>>(`/transactions?page=${page}&size=${size}`)
+  getMyTransactions: (page = 0, size = 10, startDate?: string, endDate?: string) =>
+    apiRequest<ApiResponse<PageResponse<TransactionResponse>>>(
+      `/transactions/me?${buildDateParams(page, size, startDate, endDate)}`
+    ),
+  getAll: (page = 0, size = 10, startDate?: string, endDate?: string) =>
+    apiRequest<ApiResponse<PageResponse<TransactionResponse>>>(
+      `/transactions?${buildDateParams(page, size, startDate, endDate)}`
+    )
 };
 
 export const transferApi = {
-  initiate: (payload: TransferRequest) =>
+  initiate: (payload: TransferRequest, idempotencyKey?: string) =>
     apiRequest<ApiResponse<TransactionResponse>>('/transfers', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload)
     })
 };

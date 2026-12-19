@@ -59,6 +59,12 @@ export interface BalanceResponse {
   status: 'ACTIVE' | 'INACTIVE' | 'CLOSED';
 }
 
+export interface AccountLookupResponse {
+  accountNumber: string;
+  maskedName: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'CLOSED';
+}
+
 export interface TransactionResponse {
   transactionId: number;
   senderAccountId: number;

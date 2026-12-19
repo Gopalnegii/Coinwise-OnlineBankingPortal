@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,8 +33,9 @@ public class TransferController {
             description = "Performs an atomic internal transfer from the authenticated customer's account to the specified destination account.")
     public ResponseEntity<ApiResponse<TransactionResponse>> transferFunds(
             Authentication authentication,
-            @Valid @RequestBody TransferRequest request) {
-        TransactionResponse response = transferService.transferFunds(authentication.getName(), request);
+            @Valid @RequestBody TransferRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        TransactionResponse response = transferService.transferFunds(authentication.getName(), request, idempotencyKey);
         return ResponseEntity.ok(ApiResponse.success("Fund transfer completed successfully", response));
     }
 }

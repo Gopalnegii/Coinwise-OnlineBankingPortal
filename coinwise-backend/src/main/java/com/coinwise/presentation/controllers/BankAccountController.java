@@ -1,6 +1,7 @@
 package com.coinwise.presentation.controllers;
 
 import com.coinwise.application.dto.request.CreateAccountRequest;
+import com.coinwise.application.dto.response.AccountLookupResponse;
 import com.coinwise.application.dto.response.AccountResponse;
 import com.coinwise.application.dto.response.ApiResponse;
 import com.coinwise.application.dto.response.BalanceResponse;
@@ -48,6 +49,14 @@ public class BankAccountController {
     public ResponseEntity<ApiResponse<BalanceResponse>> getMyBalance(Authentication authentication) {
         BalanceResponse response = bankAccountService.getMyBalance(authentication.getName());
         return ResponseEntity.ok(ApiResponse.success("Account balance retrieved successfully", response));
+    }
+
+    @GetMapping("/lookup")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'BANK_OFFICER', 'SUPER_ADMIN')")
+    @Operation(summary = "Lookup receiver account", description = "Returns masked recipient name and account status for transfer verification.")
+    public ResponseEntity<ApiResponse<AccountLookupResponse>> lookupAccount(@RequestParam String accountNumber) {
+        AccountLookupResponse response = bankAccountService.lookupAccount(accountNumber);
+        return ResponseEntity.ok(ApiResponse.success("Account verified", response));
     }
 
     @GetMapping("/{id}")

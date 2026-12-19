@@ -1,4 +1,9 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api').replace(/\/$/, '');
+const SERVER_ROOT_URL = API_BASE_URL.replace(/\/api$/, '');
+
+export function wakeUpServer(): void {
+  fetch(`${SERVER_ROOT_URL}/v3/api-docs`, { method: 'GET', mode: 'cors' }).catch(() => {});
+}
 
 export const TOKEN_KEY = 'coinwise_token';
 export const USER_KEY = 'coinwise_user';

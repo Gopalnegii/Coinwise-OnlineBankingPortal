@@ -17,15 +17,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class TransferService {
 
     private static final Logger log = LoggerFactory.getLogger(TransferService.class);
+    private static final long IDEMPOTENCY_TTL_MILLIS = 10 * 60 * 1000L;
 
     private final JpaBankAccountRepository bankAccountRepository;
     private final JpaCustomerRepository customerRepository;
     private final JpaTransactionRepository transactionRepository;
+    private final Map<String, CachedTransfer> idempotencyCache = new ConcurrentHashMap<>();
+
+    private record CachedTransfer(TransactionResponse response, long createdAtMillis) {}
 
     public TransferService(
             JpaBankAccountRepository bankAccountRepository,
@@ -38,6 +44,24 @@ public class TransferService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public TransactionResponse transferFunds(String senderUsername, TransferRequest request) {
+        return transferFunds(senderUsername, request, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
+    public TransactionResponse transferFunds(String senderUsername, TransferRequest request, String idempotencyKey) {
+        String normalizedKey = (idempotencyKey != null && !idempotencyKey.isBlank())
+                ? senderUsername + ":" + idempotencyKey.trim()
+                : null;
+
+        if (normalizedKey != null) {
+            pruneExpiredKeys();
+            CachedTransfer cached = idempotencyCache.get(normalizedKey);
+            if (cached != null) {
+                log.info("Returning cached idempotent transfer response for key '{}'", idempotencyKey);
+                return cached.response();
+            }
+        }
+
         BigDecimal amount = request.getAmount();
         String receiverAccountNumber = request.getReceiverAccountNumber().trim();
         String description = request.getDescription() != null ? request.getDescription().trim() : null;
@@ -124,7 +148,7 @@ public class TransferService {
         log.info("Transfer completed successfully. TransactionId: {}, Sender: {}, Receiver: {}, Amount: {}",
                 savedTxn.getTransactionId(), lockedSender.getAccountNumber(), lockedReceiver.getAccountNumber(), amount);
 
-        return new TransactionResponse(
+        TransactionResponse response = new TransactionResponse(
                 savedTxn.getTransactionId(),
                 lockedSender.getAccountId(),
                 lockedSender.getAccountNumber(),
@@ -137,5 +161,16 @@ public class TransferService {
                 savedTxn.getDescription(),
                 "DEBIT" // From sender's perspective
         );
+
+        if (normalizedKey != null) {
+            idempotencyCache.put(normalizedKey, new CachedTransfer(response, System.currentTimeMillis()));
+        }
+
+        return response;
+    }
+
+    private void pruneExpiredKeys() {
+        long cutoff = System.currentTimeMillis() - IDEMPOTENCY_TTL_MILLIS;
+        idempotencyCache.entrySet().removeIf(entry -> entry.getValue().createdAtMillis() < cutoff);
     }
 }
