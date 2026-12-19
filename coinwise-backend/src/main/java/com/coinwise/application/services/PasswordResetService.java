@@ -27,6 +27,7 @@ public class PasswordResetService {
 
     private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
     private static final long TOKEN_EXPIRY_MINUTES = 30;
+    private static final long WELCOME_TOKEN_EXPIRY_HOURS = 24;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final JpaUserRepository userRepository;
@@ -89,6 +90,33 @@ public class PasswordResetService {
         String baseUrl = frontendUrl.trim().replaceAll("/+$", "");
         String resetLink = baseUrl + "/reset-password?token=" + rawToken;
         emailService.sendPasswordResetEmail(user.getEmail(), user.getUsername(), resetLink);
+    }
+
+    @Transactional
+    public boolean sendWelcomeSetPasswordLink(UserEntity user, String fullName, String accountNumber) {
+        List<PasswordResetTokenEntity> activeTokens = tokenRepository.findByUserUserIdAndUsedFalse(user.getUserId());
+        for (PasswordResetTokenEntity old : activeTokens) {
+            old.setUsed(true);
+        }
+        if (!activeTokens.isEmpty()) {
+            tokenRepository.saveAll(activeTokens);
+        }
+
+        byte[] randomBytes = new byte[32];
+        SECURE_RANDOM.nextBytes(randomBytes);
+        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+        String tokenHash = sha256Hex(rawToken);
+
+        PasswordResetTokenEntity entity = new PasswordResetTokenEntity();
+        entity.setUser(user);
+        entity.setTokenHash(tokenHash);
+        entity.setExpiresAt(LocalDateTime.now().plusHours(WELCOME_TOKEN_EXPIRY_HOURS));
+        entity.setUsed(false);
+        tokenRepository.save(entity);
+
+        String baseUrl = frontendUrl.trim().replaceAll("/+$", "");
+        String setPasswordLink = baseUrl + "/reset-password?token=" + rawToken;
+        return emailService.sendWelcomeEmail(user.getEmail(), fullName, user.getUsername(), accountNumber, setPasswordLink);
     }
 
     @Transactional

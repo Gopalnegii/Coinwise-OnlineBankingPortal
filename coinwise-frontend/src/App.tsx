@@ -9,6 +9,7 @@ import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { AdminOfficersPage } from './pages/admin/AdminOfficersPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
+import { OpenAccountPage } from './pages/auth/OpenAccountPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage';
 import { CustomerProfilePage } from './pages/customer/CustomerProfilePage';
@@ -32,6 +33,7 @@ export const App: React.FC = () => {
             <Routes>
               <Route element={<GuestRoute />}>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/open-account" element={<OpenAccountPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
               </Route>

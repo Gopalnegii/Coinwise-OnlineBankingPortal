@@ -105,6 +105,44 @@ public class EmailService {
         return sendEmail(toEmail, subject, htmlContent, "transfer OTP for " + toEmail + " (receiver " + receiverAccount + ")");
     }
 
+    public boolean sendWelcomeEmail(String toEmail, String fullName, String username, String accountNumber, String setPasswordLink) {
+        String subject = "Welcome to Coinwise — Set Your Password";
+        String accountRow = (accountNumber != null && !accountNumber.isBlank())
+                ? "<div style=\"margin-bottom: 6px;\"><strong>Account Number:</strong> <span style=\"font-family: monospace;\">" + escapeHtml(accountNumber) + "</span></div>"
+                : "";
+        String htmlContent = """
+                <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background: #F5F4F0; padding: 28px;">
+                  <div style="background: #111C18; padding: 22px 28px; border-radius: 10px 10px 0 0; border-bottom: 3px solid #B5945B;">
+                    <span style="color: #FFFFFF; font-size: 18px; font-weight: 700; letter-spacing: 1.5px;">COINWISE</span>
+                    <span style="color: #C9A96E; font-size: 10px; font-weight: 600; letter-spacing: 2px; margin-left: 8px;">PRIVATE BANKING</span>
+                  </div>
+                  <div style="background: #FFFFFF; padding: 28px; border: 1px solid #E5E2DA; border-top: none; border-radius: 0 0 10px 10px; color: #1A2420;">
+                    <h2 style="margin: 0 0 10px; font-size: 19px; color: #1C4535;">Welcome to Coinwise, %s</h2>
+                    <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6;">
+                      Your Coinwise account has been created. For your security, please set your own password using the one-time link below.
+                    </p>
+                    <div style="background: #F5F4F0; border: 1px solid #E5E2DA; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; font-size: 13px;">
+                      <div style="margin-bottom: 6px;"><strong>Username:</strong> <span style="font-family: monospace;">%s</span></div>
+                      %s
+                    </div>
+                    <p style="margin: 24px 0;">
+                      <a href="%s" style="background: #1C4535; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">
+                        Set Your Password
+                      </a>
+                    </p>
+                    <p style="margin: 0 0 10px; font-size: 12.5px; color: #5C6862; line-height: 1.5;">
+                      This link expires in <strong>24 hours</strong> and can only be used once. If it expires, you can always use <em>Forgot password?</em> on the sign-in page.
+                    </p>
+                    <p style="margin: 16px 0 0; font-size: 11px; color: #8A948E; word-break: break-all;">
+                      Link: %s
+                    </p>
+                  </div>
+                </div>
+                """.formatted(escapeHtml(fullName), escapeHtml(username), accountRow, setPasswordLink, setPasswordLink);
+
+        return sendEmail(toEmail, subject, htmlContent, "welcome set-password link for " + toEmail + " -> " + setPasswordLink);
+    }
+
     private boolean sendEmail(String toEmail, String subject, String htmlContent, String fallbackLog) {
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("BREVO_API_KEY is not configured. Email skipped (dev mode): {}", fallbackLog);

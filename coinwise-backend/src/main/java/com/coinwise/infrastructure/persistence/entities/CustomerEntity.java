@@ -31,6 +31,15 @@ public class CustomerEntity {
     @Column(name = "DATEOFBIRTH", nullable = false)
     private LocalDate dateOfBirth;
 
+    @Column(name = "KYCIDTYPE", length = 20)
+    private String kycIdType;
+
+    @Column(name = "KYCIDMASKED", length = 30)
+    private String kycIdMasked;
+
+    @Column(name = "KYCSTATUS", nullable = false, length = 20)
+    private String kycStatus = "PENDING";
+
     @Column(name = "CREATEDAT", nullable = false)
     private LocalDateTime createdAt;
 
@@ -51,6 +60,9 @@ public class CustomerEntity {
     public void prePersist() {
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
+        }
+        if (this.kycStatus == null || this.kycStatus.isBlank()) {
+            this.kycStatus = "PENDING";
         }
     }
 
@@ -100,6 +112,30 @@ public class CustomerEntity {
 
     public void setDateOfBirth(LocalDate dateOfBirth) {
         this.dateOfBirth = dateOfBirth;
+    }
+
+    public String getKycIdType() {
+        return kycIdType;
+    }
+
+    public void setKycIdType(String kycIdType) {
+        this.kycIdType = kycIdType;
+    }
+
+    public String getKycIdMasked() {
+        return kycIdMasked;
+    }
+
+    public void setKycIdMasked(String kycIdMasked) {
+        this.kycIdMasked = kycIdMasked;
+    }
+
+    public String getKycStatus() {
+        return kycStatus;
+    }
+
+    public void setKycStatus(String kycStatus) {
+        this.kycStatus = kycStatus;
     }
 
     public LocalDateTime getCreatedAt() {

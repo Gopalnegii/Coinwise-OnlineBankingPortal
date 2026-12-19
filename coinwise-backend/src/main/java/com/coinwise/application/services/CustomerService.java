@@ -1,10 +1,13 @@
 package com.coinwise.application.services;
 
+import com.coinwise.application.dto.request.CreateAccountRequest;
 import com.coinwise.application.dto.request.CreateCustomerRequest;
 import com.coinwise.application.dto.request.UpdateCustomerRequest;
+import com.coinwise.application.dto.response.AccountResponse;
 import com.coinwise.application.dto.response.CustomerResponse;
 import com.coinwise.domain.enums.RoleType;
 import com.coinwise.domain.exceptions.DuplicateResourceException;
+import com.coinwise.domain.exceptions.InvalidTransferException;
 import com.coinwise.domain.exceptions.ResourceNotFoundException;
 import com.coinwise.infrastructure.persistence.entities.BankAccountEntity;
 import com.coinwise.infrastructure.persistence.entities.CustomerEntity;
@@ -21,7 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -30,11 +36,14 @@ import java.util.stream.Collectors;
 public class CustomerService {
 
     private static final Logger log = LoggerFactory.getLogger(CustomerService.class);
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final JpaCustomerRepository customerRepository;
     private final JpaUserRepository userRepository;
     private final JpaRoleRepository roleRepository;
     private final JpaBankAccountRepository bankAccountRepository;
+    private final BankAccountService bankAccountService;
+    private final PasswordResetService passwordResetService;
     private final PasswordEncoder passwordEncoder;
 
     public CustomerService(
@@ -42,11 +51,15 @@ public class CustomerService {
             JpaUserRepository userRepository,
             JpaRoleRepository roleRepository,
             JpaBankAccountRepository bankAccountRepository,
+            BankAccountService bankAccountService,
+            PasswordResetService passwordResetService,
             PasswordEncoder passwordEncoder) {
         this.customerRepository = customerRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.bankAccountRepository = bankAccountRepository;
+        this.bankAccountService = bankAccountService;
+        this.passwordResetService = passwordResetService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -56,6 +69,8 @@ public class CustomerService {
         String email = request.getEmail().trim().toLowerCase();
 
         log.info("Creating new customer with username: {}, email: {}", username, email);
+
+        KycUtil.validateAdultAge(request.getDateOfBirth());
 
         if (userRepository.existsByUsername(username)) {
             throw new DuplicateResourceException("Username '" + username + "' is already registered");
@@ -68,30 +83,82 @@ public class CustomerService {
         RoleEntity customerRole = roleRepository.findByRoleName(RoleType.CUSTOMER.name())
                 .orElseThrow(() -> new ResourceNotFoundException("Role 'CUSTOMER' not configured in database"));
 
+        boolean autoPassword = !StringUtils.hasText(request.getPassword());
+        String rawPassword = autoPassword ? generateRandomPassword() : request.getPassword();
+
         // 1. Create and save UserEntity
         UserEntity user = new UserEntity();
         user.setUsername(username);
         user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
         user.setRole(customerRole);
         user.setStatus("ACTIVE");
         user.setCreatedAt(LocalDateTime.now());
-
         UserEntity savedUser = userRepository.save(user);
 
-        // 2. Create and save CustomerEntity
+        // 2. Create and save CustomerEntity with masked KYC info
+        String kycIdType = KycUtil.normalizeIdType(request.getKycIdType());
+        String kycIdMasked = (kycIdType != null && StringUtils.hasText(request.getKycIdNumber()))
+                ? KycUtil.maskIdNumber(kycIdType, request.getKycIdNumber())
+                : null;
+
         CustomerEntity customer = new CustomerEntity();
         customer.setUser(savedUser);
         customer.setFullName(request.getFullName().trim());
         customer.setPhone(request.getPhone().trim());
         customer.setAddress(request.getAddress().trim());
         customer.setDateOfBirth(request.getDateOfBirth());
+        customer.setKycIdType(kycIdType);
+        customer.setKycIdMasked(kycIdMasked);
+        customer.setKycStatus(kycIdMasked != null ? "VERIFIED" : "PENDING");
         customer.setCreatedAt(LocalDateTime.now());
-
         CustomerEntity savedCustomer = customerRepository.save(customer);
-        log.info("Customer created successfully with CustomerId: {}", savedCustomer.getCustomerId());
 
+        // 3. Optionally open bank account atomically in the same onboarding step
+        String createdAccountNumber = null;
+        if (Boolean.TRUE.equals(request.getOpenAccountImmediately())) {
+            BigDecimal deposit = request.getInitialDeposit() != null ? request.getInitialDeposit() : BigDecimal.ZERO;
+            AccountResponse account = bankAccountService.createAccount(
+                    new CreateAccountRequest(savedCustomer.getCustomerId(), deposit)
+            );
+            createdAccountNumber = account.getAccountNumber();
+        }
+
+        // 4. Send Brevo welcome + Set-Password link when password was auto-generated
+        if (autoPassword) {
+            passwordResetService.sendWelcomeSetPasswordLink(savedUser, savedCustomer.getFullName(), createdAccountNumber);
+        }
+
+        log.info("Customer created successfully with CustomerId: {}", savedCustomer.getCustomerId());
         return mapToResponse(savedCustomer);
+    }
+
+    @Transactional
+    public boolean resendWelcomeLink(Long customerId) {
+        CustomerEntity customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found with ID: " + customerId));
+
+        String accountNumber = bankAccountRepository.findByCustomerCustomerId(customerId)
+                .map(BankAccountEntity::getAccountNumber)
+                .orElse(null);
+
+        return passwordResetService.sendWelcomeSetPasswordLink(customer.getUser(), customer.getFullName(), accountNumber);
+    }
+
+    @Transactional
+    public CustomerResponse updateKycStatus(Long customerId, String newStatus) {
+        CustomerEntity customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found with ID: " + customerId));
+
+        String normalized = newStatus == null ? "" : newStatus.trim().toUpperCase();
+        if (!normalized.equals("PENDING") && !normalized.equals("VERIFIED") && !normalized.equals("REJECTED")) {
+            throw new InvalidTransferException("Invalid KYC status. Allowed values: PENDING, VERIFIED, REJECTED.");
+        }
+
+        customer.setKycStatus(normalized);
+        CustomerEntity updated = customerRepository.save(customer);
+        log.info("Customer ID {} KYC status updated to {}", customerId, normalized);
+        return mapToResponse(updated);
     }
 
     @Transactional(readOnly = true)
@@ -150,14 +217,16 @@ public class CustomerService {
         return mapToResponse(updated);
     }
 
+    private String generateRandomPassword() {
+        byte[] bytes = new byte[24];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
     private CustomerResponse mapToResponse(CustomerEntity customer) {
         Optional<BankAccountEntity> accountOpt = bankAccountRepository.findByCustomerCustomerId(customer.getCustomerId());
 
-        String accountNumber = accountOpt.map(BankAccountEntity::getAccountNumber).orElse(null);
-        java.math.BigDecimal balance = accountOpt.map(BankAccountEntity::getBalance).orElse(null);
-        String accountStatus = accountOpt.map(BankAccountEntity::getStatus).orElse(null);
-
-        return new CustomerResponse(
+        CustomerResponse resp = new CustomerResponse(
                 customer.getCustomerId(),
                 customer.getUser().getUserId(),
                 customer.getUser().getUsername(),
@@ -167,10 +236,15 @@ public class CustomerService {
                 customer.getPhone(),
                 customer.getAddress(),
                 customer.getDateOfBirth(),
-                accountNumber,
-                balance,
-                accountStatus,
+                accountOpt.map(BankAccountEntity::getAccountNumber).orElse(null),
+                accountOpt.map(BankAccountEntity::getBalance).orElse(null),
+                accountOpt.map(BankAccountEntity::getStatus).orElse(null),
                 customer.getCreatedAt()
         );
+        resp.setAccountId(accountOpt.map(BankAccountEntity::getAccountId).orElse(null));
+        resp.setKycIdType(customer.getKycIdType());
+        resp.setKycIdMasked(customer.getKycIdMasked());
+        resp.setKycStatus(customer.getKycStatus() != null ? customer.getKycStatus() : "PENDING");
+        return resp;
     }
 }

@@ -16,6 +16,8 @@ export const ResetPasswordPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [tokenAlreadyUsed, setTokenAlreadyUsed] = useState(false);
+  const [isNetworkError, setIsNetworkError] = useState(false);
 
   const passwordError = !newPassword
     ? 'New password is required.'
@@ -29,10 +31,11 @@ export const ResetPasswordPage: React.FC = () => {
       ? 'Passwords do not match.'
       : '';
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitReset = async () => {
     setSubmitted(true);
     setErrorMessage('');
+    setTokenAlreadyUsed(false);
+    setIsNetworkError(false);
 
     if (!token) {
       setErrorMessage('Missing password reset token. Please use the link sent to your email.');
@@ -44,16 +47,27 @@ export const ResetPasswordPage: React.FC = () => {
     setLoading(true);
     try {
       const res = await authApi.resetPassword(token, newPassword);
-      setSuccessMessage(res.message || 'Your password has been reset successfully.');
+      setSuccessMessage(res.message || 'Your password has been updated successfully.');
     } catch (err) {
-      setErrorMessage(
-        err instanceof ApiError
-          ? err.message
-          : 'Could not reset password. The link may have expired.'
-      );
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+        const lower = err.message.toLowerCase();
+        if (lower.includes('already been used') || lower.includes('expired')) {
+          setTokenAlreadyUsed(true);
+        }
+      } else {
+        // Keep form & token intact so connectivity hiccups are never a dead end
+        setIsNetworkError(true);
+        setErrorMessage('Connection interrupted. Your link is still valid — please retry.');
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitReset();
   };
 
   return (
@@ -63,8 +77,8 @@ export const ResetPasswordPage: React.FC = () => {
       <div className="auth-form-panel">
         <div className="auth-form-box">
           <div className="auth-form-header">
-            <h1>Choose a new password</h1>
-            <p>Create a strong password to regain access to your Coinwise account.</p>
+            <h1>Set your password</h1>
+            <p>Create a strong password for your Coinwise account. This link stays valid until saved.</p>
           </div>
 
           {!token && !successMessage && (
@@ -74,8 +88,25 @@ export const ResetPasswordPage: React.FC = () => {
           )}
 
           {errorMessage && (
-            <div className="alert alert-danger" style={{ marginBottom: 18, fontSize: 13 }}>
-              {errorMessage}
+            <div className="alert alert-danger" style={{ marginBottom: 18, fontSize: 13, lineHeight: 1.5 }}>
+              <div>{errorMessage}</div>
+              {tokenAlreadyUsed && (
+                <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                  <Link to="/login" className="btn btn-primary btn-xs">
+                    Sign in with new password
+                  </Link>
+                  <Link to="/forgot-password" className="btn btn-secondary btn-xs">
+                    Request new link
+                  </Link>
+                </div>
+              )}
+              {isNetworkError && (
+                <div style={{ marginTop: 10 }}>
+                  <button type="button" className="btn btn-primary btn-xs" onClick={submitReset} disabled={loading}>
+                    Retry now
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -130,7 +161,7 @@ export const ResetPasswordPage: React.FC = () => {
 
               <button type="submit" className="btn btn-primary btn-block" disabled={loading || !token}>
                 {loading && <span className="spinner" />}
-                <span>{loading ? 'Updating password...' : 'Update password'}</span>
+                <span>{loading ? 'Updating password...' : isNetworkError ? 'Retry & save password' : 'Update password'}</span>
               </button>
             </form>
           )}

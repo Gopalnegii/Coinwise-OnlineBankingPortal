@@ -78,4 +78,14 @@ public class BankAccountController {
         BalanceResponse response = bankAccountService.getAccountBalance(id, authentication.getName(), isOfficerOrAdmin);
         return ResponseEntity.ok(ApiResponse.success("Account balance retrieved successfully", response));
     }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('BANK_OFFICER', 'SUPER_ADMIN')")
+    @Operation(summary = "Update bank account status", description = "Freeze (INACTIVE), unfreeze (ACTIVE), or permanently close (CLOSED) a bank account.")
+    public ResponseEntity<ApiResponse<AccountResponse>> updateAccountStatus(
+            @PathVariable Long id,
+            @RequestParam String status) {
+        AccountResponse response = bankAccountService.updateAccountStatus(id, status);
+        return ResponseEntity.ok(ApiResponse.success("Account status updated to " + response.getStatus(), response));
+    }
 }

@@ -1,6 +1,7 @@
 package com.coinwise.application.dto.request;
 
 import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class CreateCustomerRequest {
@@ -14,7 +15,7 @@ public class CreateCustomerRequest {
     @Size(max = 255, message = "Email cannot exceed 255 characters")
     private String email;
 
-    @NotBlank(message = "Password is required")
+    // Optional: when omitted, backend generates a random BCrypt password and emails a Set-Password link via Brevo
     @Size(min = 6, max = 100, message = "Password must be at least 6 characters")
     private String password;
 
@@ -34,6 +35,17 @@ public class CreateCustomerRequest {
     @Past(message = "Date of birth must be in the past")
     private LocalDate dateOfBirth;
 
+    @Size(max = 20, message = "KYC ID type cannot exceed 20 characters")
+    private String kycIdType;
+
+    @Size(max = 30, message = "KYC ID number cannot exceed 30 characters")
+    private String kycIdNumber;
+
+    private Boolean openAccountImmediately;
+
+    @DecimalMin(value = "0.00", message = "Initial deposit cannot be negative")
+    private BigDecimal initialDeposit;
+
     public CreateCustomerRequest() {
     }
 
@@ -47,59 +59,36 @@ public class CreateCustomerRequest {
         this.dateOfBirth = dateOfBirth;
     }
 
-    public String getUsername() {
-        return username;
-    }
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
 
-    public void setUsername(String username) {
-        this.username = username;
-    }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
-    public String getEmail() {
-        return email;
-    }
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
+    public String getFullName() { return fullName; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
 
-    public String getPassword() {
-        return password;
-    }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
 
-    public void setPassword(String password) {
-        this.password = password;
-    }
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
 
-    public String getFullName() {
-        return fullName;
-    }
+    public LocalDate getDateOfBirth() { return dateOfBirth; }
+    public void setDateOfBirth(LocalDate dateOfBirth) { this.dateOfBirth = dateOfBirth; }
 
-    public void setFullName(String fullName) {
-        this.fullName = fullName;
-    }
+    public String getKycIdType() { return kycIdType; }
+    public void setKycIdType(String kycIdType) { this.kycIdType = kycIdType; }
 
-    public String getPhone() {
-        return phone;
-    }
+    public String getKycIdNumber() { return kycIdNumber; }
+    public void setKycIdNumber(String kycIdNumber) { this.kycIdNumber = kycIdNumber; }
 
-    public void setPhone(String phone) {
-        this.phone = phone;
-    }
+    public Boolean getOpenAccountImmediately() { return openAccountImmediately; }
+    public void setOpenAccountImmediately(Boolean openAccountImmediately) { this.openAccountImmediately = openAccountImmediately; }
 
-    public String getAddress() {
-        return address;
-    }
-
-    public void setAddress(String address) {
-        this.address = address;
-    }
-
-    public LocalDate getDateOfBirth() {
-        return dateOfBirth;
-    }
-
-    public void setDateOfBirth(LocalDate dateOfBirth) {
-        this.dateOfBirth = dateOfBirth;
-    }
+    public BigDecimal getInitialDeposit() { return initialDeposit; }
+    public void setInitialDeposit(BigDecimal initialDeposit) { this.initialDeposit = initialDeposit; }
 }

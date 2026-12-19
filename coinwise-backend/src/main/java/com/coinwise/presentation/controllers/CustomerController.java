@@ -80,4 +80,25 @@ public class CustomerController {
         CustomerResponse response = customerService.updateCustomer(id, request);
         return ResponseEntity.ok(ApiResponse.success("Customer updated successfully", response));
     }
+
+    @PostMapping("/{id}/resend-welcome")
+    @PreAuthorize("hasAnyRole('BANK_OFFICER', 'SUPER_ADMIN')")
+    @Operation(summary = "Resend welcome set-password email", description = "Issues a fresh 24-hour Set-Password link via Brevo for a customer.")
+    public ResponseEntity<ApiResponse<Boolean>> resendWelcome(@PathVariable Long id) {
+        boolean delivered = customerService.resendWelcomeLink(id);
+        String msg = delivered
+                ? "Welcome set-password link sent to customer's email."
+                : "Set-password link generated (email provider not configured).";
+        return ResponseEntity.ok(ApiResponse.success(msg, delivered));
+    }
+
+    @PatchMapping("/{id}/kyc-status")
+    @PreAuthorize("hasAnyRole('BANK_OFFICER', 'SUPER_ADMIN')")
+    @Operation(summary = "Update customer KYC status", description = "Updates KYC verification status (PENDING, VERIFIED, REJECTED).")
+    public ResponseEntity<ApiResponse<CustomerResponse>> updateKycStatus(
+            @PathVariable Long id,
+            @RequestParam String status) {
+        CustomerResponse response = customerService.updateKycStatus(id, status);
+        return ResponseEntity.ok(ApiResponse.success("KYC status updated to " + response.getKycStatus(), response));
+    }
 }

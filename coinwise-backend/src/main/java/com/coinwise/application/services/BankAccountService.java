@@ -116,6 +116,26 @@ public class BankAccountService {
         return new BalanceResponse(myAccount.getAccountNumber(), myAccount.getBalance(), myAccount.getStatus());
     }
 
+    @Transactional
+    public AccountResponse updateAccountStatus(Long accountId, String newStatus) {
+        BankAccountEntity account = bankAccountRepository.findById(accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("Bank account not found with ID: " + accountId));
+
+        String normalized = newStatus == null ? "" : newStatus.trim().toUpperCase();
+        if (!normalized.equals("ACTIVE") && !normalized.equals("INACTIVE") && !normalized.equals("CLOSED")) {
+            throw new InvalidTransferException("Invalid account status. Allowed values: ACTIVE, INACTIVE, CLOSED.");
+        }
+
+        if ("CLOSED".equalsIgnoreCase(account.getStatus()) && !"CLOSED".equals(normalized)) {
+            throw new InvalidTransferException("Closed accounts cannot be reopened.");
+        }
+
+        account.setStatus(normalized);
+        BankAccountEntity updated = bankAccountRepository.save(account);
+        log.info("Bank account {} status updated to {}", updated.getAccountNumber(), normalized);
+        return mapToResponse(updated);
+    }
+
     @Transactional(readOnly = true)
     public AccountLookupResponse lookupAccount(String accountNumber) {
         String normalized = accountNumber == null ? "" : accountNumber.trim();

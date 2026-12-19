@@ -38,9 +38,13 @@ export interface CustomerResponse {
   address: string;
   dateOfBirth: string;
   createdAt: string;
+  accountId?: number;
   accountNumber?: string;
   balance?: number;
-  accountStatus?: string;
+  accountStatus?: 'ACTIVE' | 'INACTIVE' | 'CLOSED';
+  kycIdType?: string;
+  kycIdMasked?: string;
+  kycStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED';
 }
 
 export interface AccountResponse {
@@ -87,11 +91,45 @@ export interface LoginRequest {
 export interface CreateCustomerRequest {
   username: string;
   email: string;
-  password: string;
+  password?: string;
   fullName: string;
   phone: string;
   address: string;
   dateOfBirth: string;
+  kycIdType?: string;
+  kycIdNumber?: string;
+  openAccountImmediately?: boolean;
+  initialDeposit?: number;
+}
+
+export interface AccountApplicationRequest {
+  username: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  address: string;
+  dateOfBirth: string;
+  kycIdType: string;
+  kycIdNumber: string;
+  initialDeposit: number;
+}
+
+export interface AccountApplicationResponse {
+  applicationId: number;
+  username: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  address: string;
+  dateOfBirth: string;
+  kycIdType: string;
+  kycIdMasked: string;
+  initialDeposit: number;
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+  rejectionReason?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt: string;
 }
 
 export interface UserResponse {
