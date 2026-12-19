@@ -1,6 +1,6 @@
 # Coinwise – Online Banking Portal Backend
 
-Coinwise is a production-minded, secure, relational online banking backend developed with **Java**, **Spring Boot 3**, and **Oracle Database 11g**. It follows Clean Architecture principles, enforces strict role-based access control (RBAC), and leverages JWT authentication with BCrypt password hashing.
+Coinwise is a production-minded, secure, relational online banking backend developed with **Java 21**, **Spring Boot 3**, and **PostgreSQL**. It follows Clean Architecture principles, enforces strict role-based access control (RBAC), and leverages JWT authentication with BCrypt password hashing.
 
 ---
 
@@ -8,8 +8,8 @@ Coinwise is a production-minded, secure, relational online banking backend devel
 
 - **Language:** Java 21+ / JDK 25
 - **Framework:** Spring Boot 3.3.5
-- **ORM / Persistence:** Spring Data JPA / Hibernate 6.5.3 (with custom `Oracle11gDialect` for native Oracle 11g ROWNUM / Window Function pagination)
-- **Database:** Oracle Database 11g Express Edition (XE)
+- **ORM / Persistence:** Spring Data JPA / Hibernate 6.5.3 (`PostgreSQLDialect`)
+- **Database:** PostgreSQL
 - **Security:** Spring Security 6 + JSON Web Tokens (JJWT 0.12.6) + BCrypt (cost factor 10)
 - **Validation:** Jakarta Bean Validation (Hibernate Validator)
 - **API Documentation:** OpenAPI 3.0 / Swagger UI via `springdoc-openapi` 2.6.0

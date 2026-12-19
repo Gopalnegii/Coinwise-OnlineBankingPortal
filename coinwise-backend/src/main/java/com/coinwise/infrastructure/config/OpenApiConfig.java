@@ -19,7 +19,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Coinwise Online Banking Portal API")
-                        .description("REST API documentation for Coinwise Online Banking Portal backend built with Spring Boot and Oracle 11g.")
+                        .description("REST API documentation for Coinwise Online Banking Portal backend built with Spring Boot and PostgreSQL.")
                         .version("1.0.0")
                         .contact(new Contact()
                                 .name("Coinwise Engineering Team")

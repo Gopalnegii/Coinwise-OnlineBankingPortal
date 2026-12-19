@@ -41,6 +41,12 @@ services:
         value: "86400000"
       - key: CORS_ALLOWED_ORIGINS
         value: https://coinwise-frontend.onrender.com
+      - key: SUPERADMIN_USERNAME
+        value: superadmin
+      - key: SUPERADMIN_EMAIL
+        value: admin@coinwise.com
+      - key: SUPERADMIN_PASSWORD
+        sync: false
 
   - type: web
     name: coinwise-frontend
