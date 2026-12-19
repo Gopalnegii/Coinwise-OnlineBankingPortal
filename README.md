@@ -2,6 +2,14 @@
 
 Coinwise is a full-stack online banking portal featuring role-based access control (**Super Admin**, **Bank Officer**, and **Customer**), JWT authentication, atomic internal fund transfers, and transaction audit history.
 
+## Live Demo
+
+- **Frontend (Vercel):** https://coinwise-online-banking-portal.vercel.app
+- **Backend API (Render):** https://coinwise-server.onrender.com
+- **Swagger UI:** https://coinwise-server.onrender.com/swagger-ui.html
+
+> **Note:** The backend is hosted on Render's free tier, so the first request after inactivity may take ~30–50 seconds to wake up.
+
 ---
 
 ## Tech Stack
