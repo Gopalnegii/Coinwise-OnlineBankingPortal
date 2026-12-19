@@ -1,10 +1,33 @@
-import React from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+
+const PAGE_TITLES: Record<string, string> = {
+  '/customer/dashboard': 'Account Overview',
+  '/customer/transfer': 'Transfer Funds',
+  '/customer/transactions': 'Transaction History',
+  '/customer/profile': 'My Profile',
+  '/officer/dashboard': 'Officer Dashboard',
+  '/officer/customers': 'Customer Registry',
+  '/officer/transactions': 'All Transactions',
+  '/admin/dashboard': 'Admin Overview',
+  '/admin/officers': 'Bank Officers',
+  '/admin/transactions': 'Transaction Audit'
+};
 
 export const MainLayout: React.FC = () => {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const pageTitle = PAGE_TITLES[location.pathname] || 'Coinwise Portal';
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = () => {
     logout();
@@ -13,7 +36,15 @@ export const MainLayout: React.FC = () => {
 
   return (
     <div className="layout-container">
-      <aside className="sidebar">
+      {sidebarOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`sidebar${sidebarOpen ? ' open' : ''}`}>
         <div className="sidebar-header">
           <div className="brand">
             <div className="brand-icon">
@@ -127,10 +158,51 @@ export const MainLayout: React.FC = () => {
       <div className="main-wrapper">
         <header className="top-header">
           <div className="header-left">
-            <span className="role-badge">{user?.role?.replace('_', ' ')}</span>
+            <button
+              type="button"
+              className="icon-btn mobile-menu-btn"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              aria-label="Toggle navigation menu"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div className="header-title-group">
+              <span className="header-page-title">{pageTitle}</span>
+              <span className="role-badge">{user?.role?.replace('_', ' ')}</span>
+            </div>
           </div>
 
           <div className="header-right">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={toggleTheme}
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            >
+              {theme === 'light' ? (
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                </svg>
+              ) : (
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="5" />
+                  <line x1="12" y1="1" x2="12" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="23" />
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                  <line x1="1" y1="12" x2="3" y2="12" />
+                  <line x1="21" y1="12" x2="23" y2="12" />
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                </svg>
+              )}
+            </button>
+
             <div className="user-profile">
               <div className="avatar">
                 {user?.username?.substring(0, 2).toUpperCase()}

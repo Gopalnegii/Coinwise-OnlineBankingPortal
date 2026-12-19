@@ -8,6 +8,8 @@ import { formatAmount, formatDateTime } from '../../utils/format';
 
 type Step = 'FORM' | 'CONFIRM' | 'RECEIPT';
 
+const PRESET_AMOUNTS = [500, 1000, 5000];
+
 function createIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -49,11 +51,16 @@ export const FundTransferPage: React.FC = () => {
       : '';
 
   const parsedAmount = Number(amount);
+  const exceedsBalance = Boolean(
+    myAccount && amount && !Number.isNaN(parsedAmount) && parsedAmount > myAccount.balance
+  );
   const amountError = !amount
     ? 'Amount is required.'
     : Number.isNaN(parsedAmount) || parsedAmount < 0.01
       ? 'Amount must be greater than zero (minimum ₹0.01).'
-      : '';
+      : exceedsBalance
+        ? `Insufficient balance. Available: ₹${formatAmount(myAccount?.balance)}.`
+        : '';
 
   const descriptionError = description.length > 255
     ? 'Description cannot exceed 255 characters.'
@@ -137,6 +144,8 @@ export const FundTransferPage: React.FC = () => {
     setStep('FORM');
   };
 
+  const stepIndex = step === 'FORM' ? 1 : step === 'CONFIRM' ? 2 : 3;
+
   return (
     <div className="transfer-container">
       <div className="page-header">
@@ -147,6 +156,24 @@ export const FundTransferPage: React.FC = () => {
       </div>
 
       <div className="transfer-card card">
+        {/* Step Progress Indicator */}
+        <div className="transfer-stepper" aria-label="Transfer progress">
+          <div className={`step-item${stepIndex === 1 ? ' active' : ' done'}`}>
+            <span className="step-circle">{stepIndex > 1 ? '✓' : '1'}</span>
+            <span>Details</span>
+          </div>
+          <div className={`step-line${stepIndex > 1 ? ' done' : ''}`} />
+          <div className={`step-item${stepIndex === 2 ? ' active' : stepIndex > 2 ? ' done' : ''}`}>
+            <span className="step-circle">{stepIndex > 2 ? '✓' : '2'}</span>
+            <span>Review</span>
+          </div>
+          <div className={`step-line${stepIndex > 2 ? ' done' : ''}`} />
+          <div className={`step-item${stepIndex === 3 ? ' active' : ''}`}>
+            <span className="step-circle">3</span>
+            <span>Receipt</span>
+          </div>
+        </div>
+
         {step === 'FORM' && (
           <div>
             <div className="sender-summary-banner">
@@ -187,12 +214,33 @@ export const FundTransferPage: React.FC = () => {
                   id="amount"
                   type="number"
                   step="0.01"
-                  className={`form-control${submitted && amountError ? ' is-invalid' : ''}`}
+                  className={`form-control${(submitted && amountError) || exceedsBalance ? ' is-invalid' : ''}`}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
                 />
-                {submitted && amountError && <div className="error-message">{amountError}</div>}
+                <div className="amount-chips">
+                  {PRESET_AMOUNTS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className="amount-chip"
+                      onClick={() => setAmount(String(preset))}
+                    >
+                      ₹{preset.toLocaleString('en-IN')}
+                    </button>
+                  ))}
+                </div>
+                {myAccount && (
+                  <div className={`balance-hint${exceedsBalance ? ' insufficient' : ''}`}>
+                    {exceedsBalance
+                      ? `Amount exceeds available balance (₹${formatAmount(myAccount.balance)})`
+                      : `Available balance: ₹${formatAmount(myAccount.balance)}`}
+                  </div>
+                )}
+                {submitted && amountError && !exceedsBalance && (
+                  <div className="error-message">{amountError}</div>
+                )}
               </div>
 
               <div className="form-group">
@@ -210,7 +258,11 @@ export const FundTransferPage: React.FC = () => {
               </div>
 
               <div className="form-actions">
-                <button type="submit" className="btn btn-primary" disabled={verifying || myAccount?.balance === 0}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={verifying || exceedsBalance || myAccount?.balance === 0}
+                >
                   {verifying && <span className="spinner" />}
                   <span>{verifying ? 'Verifying Account...' : 'Continue to Review →'}</span>
                 </button>

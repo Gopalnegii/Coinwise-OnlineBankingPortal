@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { transactionApi } from '../../api/services';
+import { EmptyState, TableSkeleton } from '../../components/UiFeedback';
 import { useToast } from '../../context/ToastContext';
 import type { TransactionResponse } from '../../types/api';
 import { exportTransactionsCsv } from '../../utils/csv';
@@ -128,9 +129,23 @@ export const OfficerTransactionsPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="state-msg">Loading audit records...</div>
+          <TableSkeleton rows={6} cols={8} />
         ) : transactions.length === 0 ? (
-          <div className="state-msg">No transactions recorded.</div>
+          <EmptyState
+            title="No transactions recorded"
+            description={
+              appliedStart || appliedEnd
+                ? 'No transfers match the selected date range.'
+                : 'Completed transfers across all accounts will appear here.'
+            }
+            action={
+              (appliedStart || appliedEnd) ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleClearFilter}>
+                  Clear Filters
+                </button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="table-responsive">
             <table className="data-table">

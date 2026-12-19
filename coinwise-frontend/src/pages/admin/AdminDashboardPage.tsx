@@ -43,7 +43,9 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
           <div className="metric-content">
             <span className="label">ACTIVE BANK OFFICERS</span>
-            <span className="val">{officerCount !== null ? officerCount : '...'}</span>
+            <span className="val">
+              {officerCount !== null ? officerCount : <span className="skeleton-block" style={{ display: 'inline-block', width: 48, height: 26 }} />}
+            </span>
           </div>
         </div>
 
@@ -55,7 +57,9 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
           <div className="metric-content">
             <span className="label">AUDITED TRANSACTIONS</span>
-            <span className="val">{transactionCount !== null ? transactionCount : '...'}</span>
+            <span className="val">
+              {transactionCount !== null ? transactionCount : <span className="skeleton-block" style={{ display: 'inline-block', width: 48, height: 26 }} />}
+            </span>
           </div>
         </div>
 

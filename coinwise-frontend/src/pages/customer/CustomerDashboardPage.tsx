@@ -1,12 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { bankAccountApi, customerApi, transactionApi } from '../../api/services';
+import { EmptyState, TableSkeleton } from '../../components/UiFeedback';
+import { useToast } from '../../context/ToastContext';
 import type { AccountResponse, CustomerResponse, TransactionResponse } from '../../types/api';
 import { formatAmount, formatDateTime } from '../../utils/format';
 
 export const CustomerDashboardPage: React.FC = () => {
+  const { showToast } = useToast();
+
   const [customer, setCustomer] = useState<CustomerResponse | null>(null);
   const [account, setAccount] = useState<AccountResponse | null>(null);
+  const [loadingAccount, setLoadingAccount] = useState(true);
   const [recentTransactions, setRecentTransactions] = useState<TransactionResponse[]>([]);
   const [loadingTransactions, setLoadingTransactions] = useState(true);
 
@@ -15,11 +20,14 @@ export const CustomerDashboardPage: React.FC = () => {
       if (res.success && res.data) setCustomer(res.data);
     }).catch(() => {});
 
-    bankAccountApi.getMyAccount().then((res) => {
-      if (res.success && res.data) setAccount(res.data);
-    }).catch(() => {});
+    bankAccountApi.getMyAccount()
+      .then((res) => {
+        if (res.success && res.data) setAccount(res.data);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingAccount(false));
 
-    transactionApi.getMyTransactions(0, 5)
+    transactionApi.getMyTransactions(0, 10)
       .then((res) => {
         if (res.success && res.data) {
           setRecentTransactions(res.data.content);
@@ -28,6 +36,34 @@ export const CustomerDashboardPage: React.FC = () => {
       .catch(() => {})
       .finally(() => setLoadingTransactions(false));
   }, []);
+
+  const cashflow = useMemo(() => {
+    let credited = 0;
+    let debited = 0;
+    for (const tx of recentTransactions) {
+      if (tx.transactionType === 'CREDIT') credited += tx.amount;
+      if (tx.transactionType === 'DEBIT') debited += tx.amount;
+    }
+    const maxVal = Math.max(credited, debited, 1);
+    return {
+      credited,
+      debited,
+      creditPct: Math.round((credited / maxVal) * 100),
+      debitPct: Math.round((debited / maxVal) * 100)
+    };
+  }, [recentTransactions]);
+
+  const handleCopyAccount = async () => {
+    if (!account?.accountNumber) return;
+    try {
+      await navigator.clipboard.writeText(account.accountNumber);
+      showToast('Account number copied', 'success');
+    } catch {
+      showToast(`Account number: ${account.accountNumber}`, 'info');
+    }
+  };
+
+  const displayedTransactions = recentTransactions.slice(0, 5);
 
   return (
     <div className="page-stack">
@@ -51,14 +87,39 @@ export const CustomerDashboardPage: React.FC = () => {
           </div>
 
           <div className="balance-display">
-            <span className="currency-symbol">₹</span>
-            <span className="balance-amount">{formatAmount(account?.balance)}</span>
+            {loadingAccount ? (
+              <div
+                className="skeleton-block"
+                style={{ width: 220, height: 44, opacity: 0.35 }}
+              />
+            ) : (
+              <>
+                <span className="currency-symbol">₹</span>
+                <span className="balance-amount">{formatAmount(account?.balance)}</span>
+              </>
+            )}
           </div>
 
           <div className="card-bottom">
             <div>
               <span className="label">ACCOUNT NUMBER</span>
-              <span className="val">{account?.accountNumber || 'Loading...'}</span>
+              <div className="account-copy-row">
+                <span className="val">{account?.accountNumber || 'Loading...'}</span>
+                {account?.accountNumber && (
+                  <button
+                    type="button"
+                    className="btn-copy-inline"
+                    onClick={handleCopyAccount}
+                    title="Copy account number"
+                    aria-label="Copy account number"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                    </svg>
+                  </button>
+                )}
+              </div>
             </div>
             <div>
               <span className="label">CURRENCY</span>
@@ -94,8 +155,62 @@ export const CustomerDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="card">
-        <div className="section-header">
+      {/* Cashflow Summary Strip & Mini Chart */}
+      <div className="summary-strip-grid">
+        <div className="card metric-card">
+          <div className="metric-icon" style={{ background: 'var(--color-success-bg)', color: 'var(--color-success)' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" />
+            </svg>
+          </div>
+          <div className="metric-content">
+            <span className="label">TOTAL CREDITED (RECENT)</span>
+            <span className="val text-success">
+              {loadingTransactions ? '...' : `₹${formatAmount(cashflow.credited)}`}
+            </span>
+          </div>
+        </div>
+
+        <div className="card metric-card">
+          <div className="metric-icon" style={{ background: 'var(--color-danger-bg)', color: 'var(--color-danger)' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" />
+            </svg>
+          </div>
+          <div className="metric-content">
+            <span className="label">TOTAL DEBITED (RECENT)</span>
+            <span className="val text-danger">
+              {loadingTransactions ? '...' : `₹${formatAmount(cashflow.debited)}`}
+            </span>
+          </div>
+        </div>
+
+        <div className="card mini-chart-card">
+          <div className="mini-chart-bars">
+            <div className="chart-bar-row">
+              <div className="chart-bar-meta">
+                <span>Incoming</span>
+                <span className="text-success">₹{formatAmount(cashflow.credited)}</span>
+              </div>
+              <div className="chart-bar-track">
+                <div className="chart-bar-fill credit" style={{ width: `${cashflow.creditPct}%` }} />
+              </div>
+            </div>
+            <div className="chart-bar-row">
+              <div className="chart-bar-meta">
+                <span>Outgoing</span>
+                <span className="text-danger">₹{formatAmount(cashflow.debited)}</span>
+              </div>
+              <div className="chart-bar-track">
+                <div className="chart-bar-fill debit" style={{ width: `${cashflow.debitPct}%` }} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card table-card">
+        <div className="card-header">
           <div>
             <h3>Recent Transactions</h3>
             <p className="text-secondary">Your latest internal transfers and credits</p>
@@ -104,11 +219,17 @@ export const CustomerDashboardPage: React.FC = () => {
         </div>
 
         {loadingTransactions ? (
-          <div className="loading-state">Loading transactions...</div>
-        ) : recentTransactions.length === 0 ? (
-          <div className="empty-state">
-            <p>No transactions found for this account yet.</p>
-          </div>
+          <TableSkeleton rows={4} cols={6} />
+        ) : displayedTransactions.length === 0 ? (
+          <EmptyState
+            title="No transactions yet"
+            description="Once you send or receive money, your recent transfers will appear here."
+            action={
+              <Link to="/customer/transfer" className="btn btn-primary btn-sm">
+                Make your first transfer
+              </Link>
+            }
+          />
         ) : (
           <div className="table-responsive">
             <table className="data-table">
@@ -123,7 +244,7 @@ export const CustomerDashboardPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {recentTransactions.map((tx) => (
+                {displayedTransactions.map((tx) => (
                   <tr key={tx.transactionId}>
                     <td>{formatDateTime(tx.transactionDate)}</td>
                     <td>

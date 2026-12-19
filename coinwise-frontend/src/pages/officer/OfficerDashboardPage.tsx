@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { customerApi, transactionApi } from '../../api/services';
+import { EmptyState, TableSkeleton } from '../../components/UiFeedback';
 import type { TransactionResponse } from '../../types/api';
 import { formatAmount, formatDateTime } from '../../utils/format';
 
@@ -57,7 +58,9 @@ export const OfficerDashboardPage: React.FC = () => {
           </div>
           <div className="metric-content">
             <span className="label">REGISTERED CUSTOMERS</span>
-            <span className="val">{customerCount !== null ? customerCount : '...'}</span>
+            <span className="val">
+              {customerCount !== null ? customerCount : <span className="skeleton-block" style={{ display: 'inline-block', width: 48, height: 26 }} />}
+            </span>
           </div>
         </div>
 
@@ -69,7 +72,9 @@ export const OfficerDashboardPage: React.FC = () => {
           </div>
           <div className="metric-content">
             <span className="label">TOTAL TRANSACTIONS</span>
-            <span className="val">{transactionCount !== null ? transactionCount : '...'}</span>
+            <span className="val">
+              {transactionCount !== null ? transactionCount : <span className="skeleton-block" style={{ display: 'inline-block', width: 48, height: 26 }} />}
+            </span>
           </div>
         </div>
 
@@ -96,9 +101,12 @@ export const OfficerDashboardPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="state-msg">Loading transactions...</div>
+          <TableSkeleton rows={5} cols={7} />
         ) : recentTransactions.length === 0 ? (
-          <div className="state-msg">No transactions recorded yet.</div>
+          <EmptyState
+            title="No transactions recorded yet"
+            description="Fund transfers across Coinwise branches will appear here."
+          />
         ) : (
           <div className="table-responsive">
             <table className="data-table">

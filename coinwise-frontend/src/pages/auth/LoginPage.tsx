@@ -136,6 +136,34 @@ export const LoginPage: React.FC = () => {
           </button>
         </form>
 
+        <div className="demo-autofill">
+          <div className="demo-autofill-label">Quick Demo Access</div>
+          <div className="demo-autofill-btns">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setUsername('john.doe');
+                setPassword('Customer@123');
+                setErrorMessage('');
+              }}
+            >
+              Fill Customer
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setUsername('officer1');
+                setPassword('Officer@123');
+                setErrorMessage('');
+              }}
+            >
+              Fill Officer
+            </button>
+          </div>
+        </div>
+
         <div className="login-footer">
           <p>By logging in, you agree to our Terms of Use and Security Policy.</p>
         </div>

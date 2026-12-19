@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { transactionApi } from '../../api/services';
+import { EmptyState, TableSkeleton } from '../../components/UiFeedback';
 import { useToast } from '../../context/ToastContext';
 import type { TransactionResponse } from '../../types/api';
 import { exportTransactionsCsv } from '../../utils/csv';
@@ -127,9 +129,27 @@ export const TransactionHistoryPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="state-msg">Loading transaction records...</div>
+          <TableSkeleton rows={5} cols={7} />
         ) : transactions.length === 0 ? (
-          <div className="state-msg">No transactions found.</div>
+          <EmptyState
+            title="No transactions found"
+            description={
+              appliedStart || appliedEnd
+                ? 'Try clearing or adjusting your date range filter.'
+                : 'Your transfers and received funds will show up here.'
+            }
+            action={
+              appliedStart || appliedEnd ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleClearFilter}>
+                  Clear Filters
+                </button>
+              ) : (
+                <Link to="/customer/transfer" className="btn btn-primary btn-sm">
+                  Make your first transfer
+                </Link>
+              )
+            }
+          />
         ) : (
           <div className="table-responsive">
             <table className="data-table">

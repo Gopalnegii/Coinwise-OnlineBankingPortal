@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { officerApi } from '../../api/services';
+import { EmptyState, PasswordStrengthMeter, TableSkeleton } from '../../components/UiFeedback';
 import type { UserResponse } from '../../types/api';
 import { formatDateTime } from '../../utils/format';
 
@@ -77,6 +78,17 @@ export const AdminOfficersPage: React.FC = () => {
     setModalErrorMessage('');
   };
 
+  useEffect(() => {
+    if (!showCreateModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCreateModal]);
+
   const handleCreateOfficerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
@@ -150,13 +162,23 @@ export const AdminOfficersPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="state-msg">Loading bank officers from database...</div>
+          <TableSkeleton rows={4} cols={6} />
         ) : officers.length === 0 ? (
-          <div className="state-msg">
-            {searchQuery
-              ? <>No bank officers found matching &quot;<strong>{searchQuery}</strong>&quot;.</>
-              : 'No bank officers provisioned yet.'}
-          </div>
+          <EmptyState
+            title={searchQuery ? `No officers match "${searchQuery}"` : 'No bank officers provisioned yet'}
+            description={searchQuery ? 'Try a different username or email address.' : 'Provision your first bank officer account.'}
+            action={
+              searchQuery ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSearchQuery('')}>
+                  Clear Search
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm" onClick={openCreateModal}>
+                  Provision Officer
+                </button>
+              )
+            }
+          />
         ) : (
           <div className="table-responsive">
             <table className="data-table">
@@ -188,7 +210,12 @@ export const AdminOfficersPage: React.FC = () => {
       </div>
 
       {showCreateModal && (
-        <div className="modal-backdrop">
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeModal();
+          }}
+        >
           <div className="modal-card" style={{ maxWidth: 480 }}>
             <div className="modal-header">
               <h3>Provision Bank Officer</h3>
@@ -235,6 +262,7 @@ export const AdminOfficersPage: React.FC = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Minimum 6 characters"
                   />
+                  <PasswordStrengthMeter password={password} />
                   {submitted && passwordError && <div className="error-message">{passwordError}</div>}
                 </div>
               </div>

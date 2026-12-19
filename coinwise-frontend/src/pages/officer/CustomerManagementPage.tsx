@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { bankAccountApi, customerApi } from '../../api/services';
+import { EmptyState, PasswordStrengthMeter, TableSkeleton } from '../../components/UiFeedback';
 import type { CustomerResponse } from '../../types/api';
 import { formatAmount } from '../../utils/format';
 
@@ -87,6 +88,17 @@ export const CustomerManagementPage: React.FC = () => {
     setAccountModalError('');
     setSelectedCustomer(null);
   };
+
+  useEffect(() => {
+    if (!showCreateModal && !showAccountModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeModals();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCreateModal, showAccountModal]);
 
   const customerErrors = {
     username: username.trim().length < 3 || username.trim().length > 50,
@@ -203,13 +215,23 @@ export const CustomerManagementPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="state-msg">Loading customers registry from database...</div>
+          <TableSkeleton rows={5} cols={8} />
         ) : customers.length === 0 ? (
-          <div className="state-msg">
-            {searchQuery
-              ? <>No customers found matching &quot;<strong>{searchQuery}</strong>&quot;.</>
-              : 'No customers registered yet.'}
-          </div>
+          <EmptyState
+            title={searchQuery ? `No customers match "${searchQuery}"` : 'No customers registered yet'}
+            description={searchQuery ? 'Try a different name, email, phone, or account number.' : 'Onboard your first customer to get started.'}
+            action={
+              searchQuery ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSearchQuery('')}>
+                  Clear Search
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm" onClick={openCreateModal}>
+                  Onboard Customer
+                </button>
+              )
+            }
+          />
         ) : (
           <div className="table-responsive">
             <table className="data-table">
@@ -269,7 +291,12 @@ export const CustomerManagementPage: React.FC = () => {
       </div>
 
       {showCreateModal && (
-        <div className="modal-backdrop">
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeModals();
+          }}
+        >
           <div className="modal-card">
             <div className="modal-header">
               <h3>Onboard New Customer</h3>
@@ -321,6 +348,7 @@ export const CustomerManagementPage: React.FC = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="At least 6 characters"
                   />
+                  <PasswordStrengthMeter password={password} />
                   {submittedCustomer && customerErrors.password && (
                     <div className="error-message">Minimum 6 characters.</div>
                   )}
@@ -400,7 +428,12 @@ export const CustomerManagementPage: React.FC = () => {
       )}
 
       {showAccountModal && (
-        <div className="modal-backdrop">
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeModals();
+          }}
+        >
           <div className="modal-card">
             <div className="modal-header">
               <h3>Create Bank Account</h3>
