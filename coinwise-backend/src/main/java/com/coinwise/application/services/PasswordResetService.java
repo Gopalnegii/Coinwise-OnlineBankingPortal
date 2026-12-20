@@ -51,8 +51,8 @@ public class PasswordResetService {
 
     @Transactional
     public void requestPasswordReset(String rawEmail) {
-        String email = rawEmail == null ? "" : rawEmail.trim();
-        Optional<UserEntity> optionalUser = userRepository.findByEmail(email);
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase();
+        Optional<UserEntity> optionalUser = userRepository.findByEmailIgnoreCase(email);
 
         if (optionalUser.isEmpty()) {
             log.info("Password reset requested for unregistered email (silent ignore)");
