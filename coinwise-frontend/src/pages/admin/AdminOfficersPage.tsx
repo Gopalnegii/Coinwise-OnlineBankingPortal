@@ -145,7 +145,7 @@ export const AdminOfficersPage: React.FC = () => {
               <input
                 type="text"
                 className="form-control search-input"
-                placeholder="Realtime search by username or email..."
+                placeholder="Search by username or email"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -153,7 +153,7 @@ export const AdminOfficersPage: React.FC = () => {
                 <button type="button" className="clear-btn" onClick={() => setSearchQuery('')}>✕</button>
               )}
             </div>
-            {searching && <span className="search-indicator">Searching DB...</span>}
+            {searching && <span className="search-indicator">Searching...</span>}
           </div>
 
           <div className="record-count">

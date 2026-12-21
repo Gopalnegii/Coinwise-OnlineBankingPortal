@@ -96,7 +96,7 @@ export const FundTransferPage: React.FC = () => {
       showToast(
         otpRes.data.emailDelivered
           ? `Verification code sent to ${otpRes.data.maskedEmail}`
-          : 'OTP generated (email provider not configured on server)',
+          : 'Unable to send verification code. Please contact branch support.',
         otpRes.data.emailDelivered ? 'success' : 'info'
       );
       window.setTimeout(() => otpInputRefs.current[0]?.focus(), 80);
@@ -411,7 +411,7 @@ export const FundTransferPage: React.FC = () => {
               <div className="otp-section-sub">
                 {emailDelivered
                   ? <>We sent a 6-digit code to <strong>{maskedEmail}</strong> (valid for 5 min).</>
-                  : <>Email delivery is not configured yet. Please configure <code>MAILJET_API_KEY</code> and <code>MAILJET_SECRET_KEY</code> on the server.</>}
+                  : <>Unable to deliver verification code right now. Please try again or contact branch support.</>}
               </div>
 
               <div className="otp-grid">

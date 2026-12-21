@@ -1497,27 +1497,6 @@ input, select, textarea {
   background: var(--color-danger);
 }
 
-/* Demo Autofill Buttons */
-.demo-autofill {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--color-border);
-  text-align: center;
-}
-.demo-autofill-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  margin-bottom: 10px;
-}
-.demo-autofill-btns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
 /* Transfer Stepper & Quick Amounts */
 .transfer-stepper {
   display: flex;

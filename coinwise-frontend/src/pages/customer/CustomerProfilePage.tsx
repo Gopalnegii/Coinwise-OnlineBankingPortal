@@ -96,12 +96,12 @@ export const CustomerProfilePage: React.FC = () => {
 
           <form onSubmit={handleSubmit} noValidate>
             <div className="form-group">
-              <label>Username (System Immutable)</label>
+              <label>Username</label>
               <input type="text" className="form-control disabled-input" value={profile?.username || ''} disabled />
             </div>
 
             <div className="form-group">
-              <label>Email Address (System Immutable)</label>
+              <label>Registered Email Address</label>
               <input type="email" className="form-control disabled-input" value={profile?.email || ''} disabled />
             </div>
 

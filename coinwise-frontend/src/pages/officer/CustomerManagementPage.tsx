@@ -746,10 +746,10 @@ export const CustomerManagementPage: React.FC = () => {
               {wizardStep === 2 && (
                 <>
                   <div className="alert alert-info" style={{ marginBottom: 18, fontSize: 12.5 }}>
-                    Only format &amp; checksum are checked offline. KYC starts as <strong>PENDING</strong> until you explicitly verify the physical documents and click <strong>Verify KYC</strong>.
+                    Documents are screened for valid format. KYC remains <strong>PENDING</strong> until physical verification is completed by an officer.
                   </div>
                   <div className="form-group">
-                    <label htmlFor="w-pan">PAN Number (stored masked — last 4 digits only)</label>
+                    <label htmlFor="w-pan">PAN Number</label>
                     <input
                       id="w-pan"
                       className="form-control font-mono"
@@ -758,10 +758,10 @@ export const CustomerManagementPage: React.FC = () => {
                       onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
                       placeholder="ABCDE1234F"
                     />
-                    <div className="balance-hint">Format: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).</div>
+                    <div className="balance-hint">10-character PAN (e.g. ABCDE1234F). Stored in masked format.</div>
                   </div>
                   <div className="form-group">
-                    <label htmlFor="w-aadhaar">Aadhaar Number (stored masked — last 4 digits only)</label>
+                    <label htmlFor="w-aadhaar">Aadhaar Number</label>
                     <input
                       id="w-aadhaar"
                       className="form-control font-mono"
@@ -769,9 +769,9 @@ export const CustomerManagementPage: React.FC = () => {
                       maxLength={14}
                       value={aadhaarNumber}
                       onChange={(e) => setAadhaarNumber(e.target.value.replace(/[^\d\s-]/g, ''))}
-                      placeholder="12-digit Aadhaar (Verhoeff checked)"
+                      placeholder="12-digit Aadhaar number"
                     />
-                    <div className="balance-hint">Format: 12 digits starting with 2–9, verified with Verhoeff checksum.</div>
+                    <div className="balance-hint">12-digit Aadhaar number. Stored in masked format.</div>
                   </div>
                 </>
               )}
@@ -826,7 +826,7 @@ export const CustomerManagementPage: React.FC = () => {
                     <div className="review-row"><span className="label">Customer</span><span className="val">{fullName}</span></div>
                     <div className="review-row"><span className="label">Username / Email</span><span className="val">{username} · {email}</span></div>
                     <div className="review-row"><span className="label">KYC Status</span><span className="val">PENDING (Officer Review)</span></div>
-                    <div className="review-row"><span className="label">Password Setup</span><span className="val text-success">Emailed via Mailjet (24h link)</span></div>
+                    <div className="review-row"><span className="label">Password Setup</span><span className="val text-success">Set-password link emailed (24h validity)</span></div>
                   </div>
                 </form>
               )}

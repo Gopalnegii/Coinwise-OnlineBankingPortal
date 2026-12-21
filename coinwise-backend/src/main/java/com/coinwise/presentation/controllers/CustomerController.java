@@ -37,7 +37,7 @@ public class CustomerController {
         boolean delivered = onboardingOtpService.sendOnboardingOtp(email);
         String msg = delivered
                 ? "Verification code sent to " + email.trim().toLowerCase()
-                : "OTP generated (email provider not configured).";
+                : "Unable to deliver verification code right now. Please try again.";
         return ResponseEntity.ok(ApiResponse.success(msg, delivered));
     }
 
@@ -113,7 +113,7 @@ public class CustomerController {
         boolean delivered = customerService.resendWelcomeLink(id);
         String msg = delivered
                 ? "Welcome set-password link sent to customer's email."
-                : "Set-password link generated (email provider not configured).";
+                : "Unable to send welcome email right now. Please try again later.";
         return ResponseEntity.ok(ApiResponse.success(msg, delivered));
     }
 

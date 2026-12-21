@@ -84,7 +84,7 @@ export const LoginPage: React.FC = () => {
 
           {loading && slowWakeMessage && (
             <div className="alert alert-info" style={{ marginBottom: 18, fontSize: 13 }}>
-              Waking up server, please wait (~30s)...
+              Establishing a secure connection, please wait...
             </div>
           )}
 
@@ -97,7 +97,7 @@ export const LoginPage: React.FC = () => {
                 className={`form-control${submitted && usernameError ? ' is-invalid' : ''}`}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="name@company.com"
+                placeholder="Enter username or email"
                 autoComplete="username"
               />
               {submitted && usernameError && <div className="error-message">{usernameError}</div>}
@@ -137,36 +137,8 @@ export const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          <div className="demo-autofill">
-            <div className="demo-autofill-label">Demo Accounts</div>
-            <div className="demo-autofill-btns">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setUsername('john.doe');
-                  setPassword('Customer@123');
-                  setErrorMessage('');
-                }}
-              >
-                Customer
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setUsername('officer1');
-                  setPassword('Officer@123');
-                  setErrorMessage('');
-                }}
-              >
-                Bank Officer
-              </button>
-            </div>
-          </div>
-
           <div className="login-footer" style={{ marginTop: 22, paddingTop: 14 }}>
-            <p>Protected by JWT authentication &amp; rate limiting.</p>
+            <p>Unauthorized access is prohibited. All session activity is monitored.</p>
           </div>
         </div>
       </div>

@@ -73,8 +73,8 @@ export const AdminDashboardPage: React.FC = () => {
             </svg>
           </div>
           <div className="metric-content">
-            <span className="label">DATABASE STATUS</span>
-            <span className="val text-success">CONNECTED</span>
+            <span className="label">SERVICE STATUS</span>
+            <span className="val text-success">OPERATIONAL</span>
           </div>
         </div>
       </div>
@@ -93,7 +93,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="card module-card">
           <div>
             <h3>Transaction Audit Log</h3>
-            <p className="text-secondary">Audit all internal fund transfers across accounts in the database.</p>
+            <p className="text-secondary">Review all completed internal fund transfers across branches.</p>
           </div>
           <div className="module-action">
             <Link to="/admin/transactions" className="btn btn-secondary">Open Audit Log →</Link>
