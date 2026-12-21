@@ -195,11 +195,13 @@ public class EmailService {
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                log.info("Email sent via Brevo to {} (status {})", toEmail, response.statusCode());
+                log.info("Email sent via Brevo from '{}' to '{}' (status {}, response={})",
+                        senderEmail, toEmail, response.statusCode(), response.body());
                 return true;
             }
 
-            log.error("Brevo API returned status {} for {}: {}", response.statusCode(), toEmail, response.body());
+            log.error("Brevo API returned status {} from '{}' to '{}': {}",
+                    response.statusCode(), senderEmail, toEmail, response.body());
             return false;
         } catch (Exception ex) {
             log.error("Failed to send email via Brevo to {}: {}", toEmail, ex.getMessage());
