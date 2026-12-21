@@ -78,8 +78,6 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/applications").permitAll()
-                        .requestMatchers("/api/applications/**").hasAnyRole("BANK_OFFICER", "SUPER_ADMIN")
                         .requestMatchers(
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",

@@ -1,7 +1,5 @@
 import { apiRequest } from './client';
 import type {
-  AccountApplicationRequest,
-  AccountApplicationResponse,
   AccountLookupResponse,
   AccountResponse,
   ApiResponse,
@@ -100,28 +98,6 @@ export const bankAccountApi = {
       `/accounts/${id}/status?status=${encodeURIComponent(status)}`,
       { method: 'PATCH' }
     )
-};
-
-export const applicationApi = {
-  submit: (payload: AccountApplicationRequest) =>
-    apiRequest<ApiResponse<AccountApplicationResponse>>('/applications', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }),
-  list: (status?: string) => {
-    const q = status?.trim() ? `?status=${encodeURIComponent(status.trim())}` : '';
-    return apiRequest<ApiResponse<AccountApplicationResponse[]>>(`/applications${q}`);
-  },
-  approve: (id: number) =>
-    apiRequest<ApiResponse<CustomerResponse>>(`/applications/${id}/approve`, {
-      method: 'POST'
-    }),
-  reject: (id: number, reason?: string) => {
-    const q = reason?.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : '';
-    return apiRequest<ApiResponse<AccountApplicationResponse>>(`/applications/${id}/reject${q}`, {
-      method: 'POST'
-    });
-  }
 };
 
 export const officerApi = {

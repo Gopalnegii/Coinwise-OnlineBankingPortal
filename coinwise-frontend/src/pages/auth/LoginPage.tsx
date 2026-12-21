@@ -166,12 +166,7 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <div className="login-footer" style={{ marginTop: 22, paddingTop: 14 }}>
-            <p>
-              New to Coinwise?{' '}
-              <Link to="/open-account" className="link-subtle">
-                Open an account
-              </Link>
-            </p>
+            <p>Protected by JWT authentication &amp; rate limiting.</p>
           </div>
         </div>
       </div>

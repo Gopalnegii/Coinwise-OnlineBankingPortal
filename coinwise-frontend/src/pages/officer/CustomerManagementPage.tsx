@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ApiError } from '../../api/client';
-import { applicationApi, bankAccountApi, customerApi } from '../../api/services';
+import { bankAccountApi, customerApi } from '../../api/services';
 import { EmptyState, TableSkeleton } from '../../components/UiFeedback';
 import { useToast } from '../../context/ToastContext';
-import type { AccountApplicationResponse, CustomerResponse } from '../../types/api';
-import { formatAmount, formatDateTime } from '../../utils/format';
+import type { CustomerResponse } from '../../types/api';
+import { formatAmount } from '../../utils/format';
 
-type ActiveTab = 'CUSTOMERS' | 'APPLICATIONS';
 type StatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'CLOSED' | 'NO_ACCOUNT';
 
 function isAtLeast18(dob: string): boolean {
@@ -25,11 +24,8 @@ function isAtLeast18(dob: string): boolean {
 export const CustomerManagementPage: React.FC = () => {
   const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('CUSTOMERS');
   const [customers, setCustomers] = useState<CustomerResponse[]>([]);
-  const [applications, setApplications] = useState<AccountApplicationResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingApps, setLoadingApps] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
@@ -82,16 +78,6 @@ export const CustomerManagementPage: React.FC = () => {
       });
   };
 
-  const fetchApplications = () => {
-    setLoadingApps(true);
-    applicationApi.list()
-      .then((res) => {
-        setApplications(res.success && Array.isArray(res.data) ? res.data : []);
-      })
-      .catch(() => setApplications([]))
-      .finally(() => setLoadingApps(false));
-  };
-
   useEffect(() => {
     setSearching(Boolean(searchQuery));
     const timer = setTimeout(() => {
@@ -99,15 +85,6 @@ export const CustomerManagementPage: React.FC = () => {
     }, 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
-
-  useEffect(() => {
-    fetchApplications();
-  }, []);
-
-  const pendingAppCount = useMemo(
-    () => applications.filter((a) => a.status === 'PENDING_APPROVAL').length,
-    [applications]
-  );
 
   const filteredCustomers = useMemo(() => {
     if (statusFilter === 'ALL') return customers;
@@ -314,74 +291,19 @@ export const CustomerManagementPage: React.FC = () => {
     }
   };
 
-  const handleApproveApp = async (app: AccountApplicationResponse) => {
-    setActionBusyId(app.applicationId);
-    try {
-      const res = await applicationApi.approve(app.applicationId);
-      showToast(`Approved! Account ${res.data.accountNumber || ''} created & welcome email sent.`, 'success');
-      fetchApplications();
-      fetchCustomers(searchQuery);
-    } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Approval failed.', 'error');
-    } finally {
-      setActionBusyId(null);
-    }
-  };
-
-  const handleRejectApp = async (app: AccountApplicationResponse) => {
-    const reason = window.prompt(`Optional reason for rejecting ${app.fullName}'s application:`) ?? undefined;
-    setActionBusyId(app.applicationId);
-    try {
-      await applicationApi.reject(app.applicationId, reason);
-      showToast(`Application APP-${app.applicationId} rejected.`, 'info');
-      fetchApplications();
-    } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Rejection failed.', 'error');
-    } finally {
-      setActionBusyId(null);
-    }
-  };
-
   return (
     <div className="page-stack">
       <div className="page-header">
         <div>
           <h2>Customer &amp; Account Registry</h2>
-          <p className="subtitle">Guided onboarding, KYC verification, lifecycle controls, and self-service approvals.</p>
+          <p className="subtitle">Guided officer onboarding, KYC verification, and account lifecycle controls.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={openWizardModal}>
           + Onboard Customer
         </button>
       </div>
 
-      {/* Tabs: Customers | Applications */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          className={`btn btn-sm ${activeTab === 'CUSTOMERS' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => setActiveTab('CUSTOMERS')}
-        >
-          Customers ({customers.length})
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${activeTab === 'APPLICATIONS' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => {
-            setActiveTab('APPLICATIONS');
-            fetchApplications();
-          }}
-        >
-          Applications
-          {pendingAppCount > 0 && (
-            <span className="badge badge-warning" style={{ marginLeft: 4 }}>
-              {pendingAppCount} pending
-            </span>
-          )}
-        </button>
-      </div>
-
-      {activeTab === 'CUSTOMERS' ? (
-        <div className="card table-card">
+      <div className="card table-card">
           <div className="toolbar">
             <div className="search-box">
               <div className="search-input-wrapper">
@@ -585,95 +507,6 @@ export const CustomerManagementPage: React.FC = () => {
             </div>
           )}
         </div>
-      ) : (
-        <div className="card table-card">
-          <div className="card-header">
-            <div>
-              <h3>Self-Service Account Applications</h3>
-              <p className="text-secondary">Review and approve online applications from prospective customers.</p>
-            </div>
-            <button type="button" className="btn btn-secondary btn-xs" onClick={fetchApplications}>
-              Refresh
-            </button>
-          </div>
-
-          {loadingApps ? (
-            <TableSkeleton rows={4} cols={6} />
-          ) : applications.length === 0 ? (
-            <EmptyState
-              title="No applications yet"
-              description="Prospective customers can apply via the 'Open an account' link on the sign-in page."
-            />
-          ) : (
-            <div className="table-responsive">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Ref</th>
-                    <th>Applicant</th>
-                    <th>KYC</th>
-                    <th>Initial Deposit</th>
-                    <th>Submitted</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {applications.map((app) => (
-                    <tr key={app.applicationId}>
-                      <td className="font-mono">APP-{app.applicationId}</td>
-                      <td>
-                        <strong>{app.fullName}</strong>
-                        <div className="text-secondary">{app.email} · {app.phone}</div>
-                      </td>
-                      <td className="font-mono">{app.kycIdType}: {app.kycIdMasked}</td>
-                      <td className="font-bold">₹{formatAmount(app.initialDeposit)}</td>
-                      <td>{formatDateTime(app.createdAt)}</td>
-                      <td>
-                        <span
-                          className={`badge ${
-                            app.status === 'APPROVED'
-                              ? 'badge-success'
-                              : app.status === 'REJECTED'
-                                ? 'badge-danger'
-                                : 'badge-warning'
-                          }`}
-                        >
-                          {app.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td>
-                        {app.status === 'PENDING_APPROVAL' ? (
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-xs"
-                              disabled={actionBusyId === app.applicationId}
-                              onClick={() => handleApproveApp(app)}
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-xs"
-                              disabled={actionBusyId === app.applicationId}
-                              onClick={() => handleRejectApp(app)}
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-secondary">{app.reviewedBy ? `by ${app.reviewedBy}` : '-'}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Guided 3-Step Onboarding Wizard Modal */}
       {showWizardModal && (
