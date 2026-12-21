@@ -44,6 +44,8 @@ export interface CustomerResponse {
   accountStatus?: 'ACTIVE' | 'INACTIVE' | 'CLOSED';
   kycIdType?: string;
   kycIdMasked?: string;
+  panMasked?: string;
+  aadhaarMasked?: string;
   kycStatus?: 'PENDING' | 'VERIFIED' | 'REJECTED';
 }
 
@@ -98,6 +100,8 @@ export interface CreateCustomerRequest {
   dateOfBirth: string;
   kycIdType?: string;
   kycIdNumber?: string;
+  panNumber?: string;
+  aadhaarNumber?: string;
   openAccountImmediately?: boolean;
   initialDeposit?: number;
 }

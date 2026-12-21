@@ -78,6 +78,16 @@ export const customerApi = {
     apiRequest<ApiResponse<CustomerResponse>>(
       `/customers/${id}/kyc-status?status=${encodeURIComponent(status)}`,
       { method: 'PATCH' }
+    ),
+  sendOnboardingOtp: (email: string) =>
+    apiRequest<ApiResponse<boolean>>(
+      `/customers/email-otp/send?email=${encodeURIComponent(email.trim().toLowerCase())}`,
+      { method: 'POST' }
+    ),
+  verifyOnboardingOtp: (email: string, otp: string) =>
+    apiRequest<ApiResponse<null>>(
+      `/customers/email-otp/verify?email=${encodeURIComponent(email.trim().toLowerCase())}&otp=${encodeURIComponent(otp.trim())}`,
+      { method: 'POST' }
     )
 };
 

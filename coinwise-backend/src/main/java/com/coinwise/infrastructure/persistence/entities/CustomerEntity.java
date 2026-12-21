@@ -37,6 +37,12 @@ public class CustomerEntity {
     @Column(name = "KYCIDMASKED", length = 30)
     private String kycIdMasked;
 
+    @Column(name = "PANMASKED", length = 20)
+    private String panMasked;
+
+    @Column(name = "AADHAARMASKED", length = 20)
+    private String aadhaarMasked;
+
     @Column(name = "KYCSTATUS", nullable = false, length = 20)
     private String kycStatus = "PENDING";
 
@@ -128,6 +134,22 @@ public class CustomerEntity {
 
     public void setKycIdMasked(String kycIdMasked) {
         this.kycIdMasked = kycIdMasked;
+    }
+
+    public String getPanMasked() {
+        return panMasked;
+    }
+
+    public void setPanMasked(String panMasked) {
+        this.panMasked = panMasked;
+    }
+
+    public String getAadhaarMasked() {
+        return aadhaarMasked;
+    }
+
+    public void setAadhaarMasked(String aadhaarMasked) {
+        this.aadhaarMasked = aadhaarMasked;
     }
 
     public String getKycStatus() {

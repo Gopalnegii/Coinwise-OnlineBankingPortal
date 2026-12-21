@@ -60,6 +60,9 @@ public class TransferOtpService {
 
         CustomerEntity senderCustomer = customerRepository.findByUserUsername(senderUsername)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer profile not found for user: " + senderUsername));
+        if (!"VERIFIED".equalsIgnoreCase(senderCustomer.getKycStatus())) {
+            throw new InvalidTransferException("Outgoing transfers are blocked until your KYC is verified by a Bank Officer.");
+        }
         UserEntity senderUser = senderCustomer.getUser();
 
         BankAccountEntity senderAccount = bankAccountRepository.findByCustomerCustomerId(senderCustomer.getCustomerId())

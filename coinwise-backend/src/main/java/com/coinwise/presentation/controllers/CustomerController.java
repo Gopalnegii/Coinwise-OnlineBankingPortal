@@ -5,6 +5,7 @@ import com.coinwise.application.dto.request.UpdateCustomerRequest;
 import com.coinwise.application.dto.response.ApiResponse;
 import com.coinwise.application.dto.response.CustomerResponse;
 import com.coinwise.application.services.CustomerService;
+import com.coinwise.application.services.OnboardingOtpService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -22,15 +23,39 @@ import java.util.List;
 public class CustomerController {
 
     private final CustomerService customerService;
+    private final OnboardingOtpService onboardingOtpService;
 
-    public CustomerController(CustomerService customerService) {
+    public CustomerController(CustomerService customerService, OnboardingOtpService onboardingOtpService) {
         this.customerService = customerService;
+        this.onboardingOtpService = onboardingOtpService;
+    }
+
+    @PostMapping("/email-otp/send")
+    @PreAuthorize("hasAnyRole('BANK_OFFICER', 'SUPER_ADMIN')")
+    @Operation(summary = "Send onboarding email verification OTP", description = "Sends a 6-digit OTP to the prospective customer's email via Brevo.")
+    public ResponseEntity<ApiResponse<Boolean>> sendOnboardingOtp(@RequestParam String email) {
+        boolean delivered = onboardingOtpService.sendOnboardingOtp(email);
+        String msg = delivered
+                ? "Verification code sent to " + email.trim().toLowerCase()
+                : "OTP generated (email provider not configured).";
+        return ResponseEntity.ok(ApiResponse.success(msg, delivered));
+    }
+
+    @PostMapping("/email-otp/verify")
+    @PreAuthorize("hasAnyRole('BANK_OFFICER', 'SUPER_ADMIN')")
+    @Operation(summary = "Verify onboarding email OTP", description = "Verifies the 6-digit OTP before the officer can complete customer onboarding.")
+    public ResponseEntity<ApiResponse<Void>> verifyOnboardingOtp(
+            @RequestParam String email,
+            @RequestParam String otp) {
+        onboardingOtpService.verifyOnboardingOtp(email, otp);
+        return ResponseEntity.ok(ApiResponse.success("Email address verified successfully.", null));
     }
 
     @PostMapping
     @PreAuthorize("hasRole('BANK_OFFICER')")
-    @Operation(summary = "Create Customer profile and login credentials", description = "Bank Officer creates a customer login account and customer profile atomically.")
+    @Operation(summary = "Create Customer profile and login credentials", description = "Bank Officer creates a customer login account and customer profile atomically after email OTP verification.")
     public ResponseEntity<ApiResponse<CustomerResponse>> createCustomer(@Valid @RequestBody CreateCustomerRequest request) {
+        onboardingOtpService.consumeVerifiedOtp(request.getEmail());
         CustomerResponse response = customerService.createCustomer(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Customer created successfully", response));

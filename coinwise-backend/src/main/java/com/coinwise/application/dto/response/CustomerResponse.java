@@ -21,6 +21,8 @@ public class CustomerResponse {
     private String accountStatus;
     private String kycIdType;
     private String kycIdMasked;
+    private String panMasked;
+    private String aadhaarMasked;
     private String kycStatus;
     private LocalDateTime createdAt;
 
@@ -89,6 +91,12 @@ public class CustomerResponse {
 
     public String getKycIdMasked() { return kycIdMasked; }
     public void setKycIdMasked(String kycIdMasked) { this.kycIdMasked = kycIdMasked; }
+
+    public String getPanMasked() { return panMasked; }
+    public void setPanMasked(String panMasked) { this.panMasked = panMasked; }
+
+    public String getAadhaarMasked() { return aadhaarMasked; }
+    public void setAadhaarMasked(String aadhaarMasked) { this.aadhaarMasked = aadhaarMasked; }
 
     public String getKycStatus() { return kycStatus; }
     public void setKycStatus(String kycStatus) { this.kycStatus = kycStatus; }

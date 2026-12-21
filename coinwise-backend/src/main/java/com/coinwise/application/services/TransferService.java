@@ -79,6 +79,10 @@ public class TransferService {
         CustomerEntity senderCustomer = customerRepository.findByUserUsername(senderUsername)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer profile not found for user: " + senderUsername));
 
+        if (!"VERIFIED".equalsIgnoreCase(senderCustomer.getKycStatus())) {
+            throw new InvalidTransferException("Outgoing transfers are blocked until your KYC is verified by a Bank Officer.");
+        }
+
         BankAccountEntity initialSenderAccount = bankAccountRepository.findByCustomerCustomerId(senderCustomer.getCustomerId())
                 .orElseThrow(() -> new ResourceNotFoundException("No bank account found for customer: " + senderCustomer.getFullName()));
 

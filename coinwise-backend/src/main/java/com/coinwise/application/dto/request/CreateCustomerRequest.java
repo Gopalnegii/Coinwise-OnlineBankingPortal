@@ -41,6 +41,12 @@ public class CreateCustomerRequest {
     @Size(max = 30, message = "KYC ID number cannot exceed 30 characters")
     private String kycIdNumber;
 
+    @Size(max = 20, message = "PAN number cannot exceed 20 characters")
+    private String panNumber;
+
+    @Size(max = 20, message = "Aadhaar number cannot exceed 20 characters")
+    private String aadhaarNumber;
+
     private Boolean openAccountImmediately;
 
     @DecimalMin(value = "0.00", message = "Initial deposit cannot be negative")
@@ -85,6 +91,12 @@ public class CreateCustomerRequest {
 
     public String getKycIdNumber() { return kycIdNumber; }
     public void setKycIdNumber(String kycIdNumber) { this.kycIdNumber = kycIdNumber; }
+
+    public String getPanNumber() { return panNumber; }
+    public void setPanNumber(String panNumber) { this.panNumber = panNumber; }
+
+    public String getAadhaarNumber() { return aadhaarNumber; }
+    public void setAadhaarNumber(String aadhaarNumber) { this.aadhaarNumber = aadhaarNumber; }
 
     public Boolean getOpenAccountImmediately() { return openAccountImmediately; }
     public void setOpenAccountImmediately(Boolean openAccountImmediately) { this.openAccountImmediately = openAccountImmediately; }

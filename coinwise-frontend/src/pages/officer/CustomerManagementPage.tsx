@@ -47,15 +47,25 @@ export const CustomerManagementPage: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [address, setAddress] = useState('');
-  const [kycIdType, setKycIdType] = useState('PAN');
-  const [kycIdNumber, setKycIdNumber] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [aadhaarNumber, setAadhaarNumber] = useState('');
   const [openAccountImmediately, setOpenAccountImmediately] = useState(true);
   const [initialDeposit, setInitialDeposit] = useState('0.00');
+  const [depositConfirmed, setDepositConfirmed] = useState(false);
   const [submittedWizard, setSubmittedWizard] = useState(false);
   const [wizardError, setWizardError] = useState('');
 
+  // Onboarding email OTP state
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpCode, setEmailOtpCode] = useState('');
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [sendingEmailOtp, setSendingEmailOtp] = useState(false);
+  const [verifyingEmailOtp, setVerifyingEmailOtp] = useState(false);
+  const [emailOtpCooldown, setEmailOtpCooldown] = useState(0);
+
   // Standalone Account Modal
   const [standaloneDeposit, setStandaloneDeposit] = useState('0.00');
+  const [standaloneConfirmed, setStandaloneConfirmed] = useState(false);
   const [submittedAccount, setSubmittedAccount] = useState(false);
   const [accountModalError, setAccountModalError] = useState('');
 
@@ -111,6 +121,14 @@ export const CustomerManagementPage: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showWizardModal, showAccountModal, showEditModal]);
 
+  useEffect(() => {
+    if (emailOtpCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setEmailOtpCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [emailOtpCooldown]);
+
   const openWizardModal = () => {
     setUsername('');
     setEmail('');
@@ -118,10 +136,15 @@ export const CustomerManagementPage: React.FC = () => {
     setPhone('');
     setDateOfBirth('');
     setAddress('');
-    setKycIdType('PAN');
-    setKycIdNumber('');
+    setPanNumber('');
+    setAadhaarNumber('');
     setOpenAccountImmediately(true);
-    setInitialDeposit('1000.00');
+    setInitialDeposit('0.00');
+    setDepositConfirmed(false);
+    setEmailOtpSent(false);
+    setEmailOtpCode('');
+    setEmailVerified(false);
+    setEmailOtpCooldown(0);
     setSubmittedWizard(false);
     setWizardError('');
     setOnboardReceipt(null);
@@ -132,6 +155,7 @@ export const CustomerManagementPage: React.FC = () => {
   const openAccountModal = (cust: CustomerResponse) => {
     setSelectedCustomer(cust);
     setStandaloneDeposit('0.00');
+    setStandaloneConfirmed(false);
     setSubmittedAccount(false);
     setAccountModalError('');
     setShowAccountModal(true);
@@ -146,32 +170,99 @@ export const CustomerManagementPage: React.FC = () => {
     setShowEditModal(true);
   };
 
+  const isValidEmailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
   const step1Invalid =
     !fullName.trim() ||
     username.trim().length < 3 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    !isValidEmailFormat ||
+    !emailVerified ||
     !/^[0-9]{10,15}$/.test(phone.trim()) ||
     !isAtLeast18(dateOfBirth) ||
     !address.trim();
 
+  const validatePanAadhaar = (): string | null => {
+    const pan = panNumber.replace(/[\s-]+/g, '').toUpperCase();
+    const aadhaar = aadhaarNumber.replace(/[\s-]+/g, '');
+    if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
+      return 'Invalid PAN format. Expected 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).';
+    }
+    if (aadhaar && !/^[2-9][0-9]{11}$/.test(aadhaar)) {
+      return 'Invalid Aadhaar number. Must be 12 digits starting with 2–9.';
+    }
+    return null;
+  };
+
+  const handleSendOnboardingOtp = async () => {
+    setWizardError('');
+    if (!isValidEmailFormat) {
+      setWizardError('Please enter a valid customer email address first.');
+      return;
+    }
+    setSendingEmailOtp(true);
+    try {
+      const res = await customerApi.sendOnboardingOtp(email);
+      setEmailOtpSent(true);
+      setEmailOtpCode('');
+      setEmailOtpCooldown(45);
+      showToast(res.message || 'Verification code sent.', res.data ? 'success' : 'info');
+    } catch (err) {
+      setWizardError(err instanceof ApiError ? err.message : 'Failed to send verification code.');
+    } finally {
+      setSendingEmailOtp(false);
+    }
+  };
+
+  const handleVerifyOnboardingOtp = async () => {
+    setWizardError('');
+    if (!/^\d{6}$/.test(emailOtpCode.trim())) {
+      setWizardError('Enter the 6-digit verification code from the customer.');
+      return;
+    }
+    setVerifyingEmailOtp(true);
+    try {
+      await customerApi.verifyOnboardingOtp(email, emailOtpCode);
+      setEmailVerified(true);
+      showToast('Customer email verified!', 'success');
+    } catch (err) {
+      setWizardError(err instanceof ApiError ? err.message : 'Invalid verification code.');
+    } finally {
+      setVerifyingEmailOtp(false);
+    }
+  };
+
   const handleWizardNext = () => {
     setSubmittedWizard(true);
     setWizardError('');
-    if (wizardStep === 1 && step1Invalid) return;
-    if (wizardStep === 2 && kycIdNumber.trim().length > 0 && kycIdNumber.trim().length < 4) {
-      setWizardError('KYC ID number must be at least 4 characters (or leave blank to verify later).');
-      return;
+    if (wizardStep === 1) {
+      if (!emailVerified && isValidEmailFormat) {
+        setWizardError('Please verify the customer email with OTP before continuing.');
+      }
+      if (step1Invalid) return;
+    }
+    if (wizardStep === 2) {
+      const kycErr = validatePanAadhaar();
+      if (kycErr) {
+        setWizardError(kycErr);
+        return;
+      }
     }
     setSubmittedWizard(false);
     setWizardStep((prev) => (prev + 1) as 1 | 2 | 3 | 4);
   };
 
+  const parsedWizardDeposit = Number(initialDeposit);
+  const wizardRequiresCashConfirm = openAccountImmediately && !Number.isNaN(parsedWizardDeposit) && parsedWizardDeposit > 0;
+
   const handleOnboardSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setWizardError('');
-    const parsedDeposit = Number(initialDeposit);
-    if (openAccountImmediately && (Number.isNaN(parsedDeposit) || parsedDeposit < 0)) {
-      setWizardError('Initial deposit cannot be negative.');
+    if (openAccountImmediately && (Number.isNaN(parsedWizardDeposit) || parsedWizardDeposit < 0)) {
+      setWizardError('Opening deposit cannot be negative.');
+      return;
+    }
+    if (wizardRequiresCashConfirm && !depositConfirmed) {
+      setWizardError('Please confirm that the opening cash/deposit has been physically received.');
       return;
     }
 
@@ -184,10 +275,10 @@ export const CustomerManagementPage: React.FC = () => {
         phone: phone.trim(),
         dateOfBirth,
         address: address.trim(),
-        kycIdType: kycIdNumber.trim() ? kycIdType : undefined,
-        kycIdNumber: kycIdNumber.trim() || undefined,
+        panNumber: panNumber.trim() || undefined,
+        aadhaarNumber: aadhaarNumber.trim() || undefined,
         openAccountImmediately,
-        initialDeposit: openAccountImmediately ? parsedDeposit : undefined
+        initialDeposit: openAccountImmediately ? parsedWizardDeposit : undefined
       });
       setOnboardReceipt(res.data);
       setWizardStep(4);
@@ -206,6 +297,10 @@ export const CustomerManagementPage: React.FC = () => {
     setAccountModalError('');
     const parsed = Number(standaloneDeposit);
     if (!selectedCustomer || standaloneDeposit === '' || Number.isNaN(parsed) || parsed < 0) return;
+    if (parsed > 0 && !standaloneConfirmed) {
+      setAccountModalError('Please confirm that the opening cash/deposit has been physically received.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -394,7 +489,17 @@ export const CustomerManagementPage: React.FC = () => {
                         >
                           {cust.kycStatus || 'PENDING'}
                         </span>
-                        {cust.kycIdMasked && (
+                        {cust.panMasked && (
+                          <div className="text-secondary font-mono" style={{ fontSize: 11, marginTop: 3 }}>
+                            PAN: {cust.panMasked}
+                          </div>
+                        )}
+                        {cust.aadhaarMasked && (
+                          <div className="text-secondary font-mono" style={{ fontSize: 11, marginTop: 2 }}>
+                            AADHAAR: {cust.aadhaarMasked}
+                          </div>
+                        )}
+                        {!cust.panMasked && !cust.aadhaarMasked && cust.kycIdMasked && (
                           <div className="text-secondary font-mono" style={{ fontSize: 11, marginTop: 3 }}>
                             {cust.kycIdType}: {cust.kycIdMasked}
                           </div>
@@ -569,9 +674,66 @@ export const CustomerManagementPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="form-group">
-                    <label htmlFor="w-email">Email Address</label>
-                    <input id="w-email" type="email" className="form-control" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="priya@gmail.com" />
-                    {submittedWizard && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && <div className="error-message">Valid email required.</div>}
+                    <div className="label-row">
+                      <label htmlFor="w-email">Email Address</label>
+                      {emailVerified && <span className="badge badge-success">VERIFIED ✓</span>}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        id="w-email"
+                        type="email"
+                        className="form-control"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          // Reset verification if email is edited after verifying
+                          if (emailVerified || emailOtpSent) {
+                            setEmailVerified(false);
+                            setEmailOtpSent(false);
+                            setEmailOtpCode('');
+                          }
+                        }}
+                        placeholder="priya@gmail.com"
+                      />
+                      {!emailVerified && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={sendingEmailOtp || !isValidEmailFormat || emailOtpCooldown > 0}
+                          onClick={handleSendOnboardingOtp}
+                        >
+                          {sendingEmailOtp
+                            ? 'Sending...'
+                            : emailOtpCooldown > 0
+                              ? `${emailOtpCooldown}s`
+                              : emailOtpSent
+                                ? 'Resend'
+                                : 'Send OTP'}
+                        </button>
+                      )}
+                    </div>
+                    {submittedWizard && !isValidEmailFormat && <div className="error-message">Valid email required.</div>}
+                    {emailOtpSent && !emailVerified && (
+                      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          className="form-control font-mono"
+                          placeholder="Enter 6-digit OTP"
+                          value={emailOtpCode}
+                          onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={verifyingEmailOtp || emailOtpCode.length !== 6}
+                          onClick={handleVerifyOnboardingOtp}
+                        >
+                          {verifyingEmailOtp ? 'Checking...' : 'Verify'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div className="form-group">
                     <label htmlFor="w-address">Address</label>
@@ -584,19 +746,32 @@ export const CustomerManagementPage: React.FC = () => {
               {wizardStep === 2 && (
                 <>
                   <div className="alert alert-info" style={{ marginBottom: 18, fontSize: 12.5 }}>
-                    No password is requested here — Coinwise automatically emails a 24-hour <strong>Set Your Password</strong> link to the customer via Brevo.
+                    Only format &amp; checksum are checked offline. KYC starts as <strong>PENDING</strong> until you explicitly verify the physical documents and click <strong>Verify KYC</strong>.
                   </div>
                   <div className="form-group">
-                    <label htmlFor="w-kyc-type">Government ID Type</label>
-                    <select id="w-kyc-type" className="form-control" value={kycIdType} onChange={(e) => setKycIdType(e.target.value)}>
-                      <option value="PAN">PAN Card</option>
-                      <option value="AADHAAR">Aadhaar Card</option>
-                      <option value="PASSPORT">Passport</option>
-                    </select>
+                    <label htmlFor="w-pan">PAN Number (stored masked — last 4 digits only)</label>
+                    <input
+                      id="w-pan"
+                      className="form-control font-mono"
+                      maxLength={10}
+                      value={panNumber}
+                      onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                      placeholder="ABCDE1234F"
+                    />
+                    <div className="balance-hint">Format: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).</div>
                   </div>
                   <div className="form-group">
-                    <label htmlFor="w-kyc-num">ID Number (stored masked — last 4 digits only)</label>
-                    <input id="w-kyc-num" className="form-control font-mono" value={kycIdNumber} onChange={(e) => setKycIdNumber(e.target.value)} placeholder="Leave blank for PENDING KYC" />
+                    <label htmlFor="w-aadhaar">Aadhaar Number (stored masked — last 4 digits only)</label>
+                    <input
+                      id="w-aadhaar"
+                      className="form-control font-mono"
+                      inputMode="numeric"
+                      maxLength={14}
+                      value={aadhaarNumber}
+                      onChange={(e) => setAadhaarNumber(e.target.value.replace(/[^\d\s-]/g, ''))}
+                      placeholder="12-digit Aadhaar (Verhoeff checked)"
+                    />
+                    <div className="balance-hint">Format: 12 digits starting with 2–9, verified with Verhoeff checksum.</div>
                   </div>
                 </>
               )}
@@ -614,23 +789,43 @@ export const CustomerManagementPage: React.FC = () => {
                     </label>
                   </div>
                   {openAccountImmediately && (
-                    <div className="form-group">
-                      <label htmlFor="w-deposit">Initial Deposit (₹)</label>
-                      <input
-                        id="w-deposit"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        className="form-control"
-                        value={initialDeposit}
-                        onChange={(e) => setInitialDeposit(e.target.value)}
-                      />
-                    </div>
+                    <>
+                      <div className="form-group">
+                        <label htmlFor="w-deposit">Verified Cash / Opening Deposit (₹)</label>
+                        <input
+                          id="w-deposit"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="form-control"
+                          value={initialDeposit}
+                          onChange={(e) => {
+                            setInitialDeposit(e.target.value);
+                            setDepositConfirmed(false);
+                          }}
+                        />
+                        <div className="balance-hint">
+                          Leave as ₹0.00 if no cash/deposit was handed over during onboarding.
+                        </div>
+                      </div>
+                      {wizardRequiresCashConfirm && (
+                        <div className="form-group">
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontWeight: 500 }}>
+                            <input
+                              type="checkbox"
+                              checked={depositConfirmed}
+                              onChange={(e) => setDepositConfirmed(e.target.checked)}
+                            />
+                            <span>I confirm cash/deposit of <strong>₹{formatAmount(parsedWizardDeposit)}</strong> has been received and verified.</span>
+                          </label>
+                        </div>
+                      )}
+                    </>
                   )}
                   <div className="review-details-box" style={{ marginBottom: 0 }}>
                     <div className="review-row"><span className="label">Customer</span><span className="val">{fullName}</span></div>
                     <div className="review-row"><span className="label">Username / Email</span><span className="val">{username} · {email}</span></div>
-                    <div className="review-row"><span className="label">KYC Status</span><span className="val">{kycIdNumber.trim() ? `${kycIdType} (VERIFIED)` : 'PENDING'}</span></div>
+                    <div className="review-row"><span className="label">KYC Status</span><span className="val">PENDING (Officer Review)</span></div>
                     <div className="review-row"><span className="label">Password Setup</span><span className="val text-success">Emailed via Brevo (24h link)</span></div>
                   </div>
                 </form>
@@ -702,19 +897,35 @@ export const CustomerManagementPage: React.FC = () => {
                   Opening primary account for: <strong>{selectedCustomer?.fullName}</strong>
                 </p>
                 <div className="form-group">
-                  <label htmlFor="standaloneDeposit">Initial Deposit Amount (₹)</label>
+                  <label htmlFor="standaloneDeposit">Verified Cash / Opening Deposit (₹)</label>
                   <input
                     id="standaloneDeposit"
                     type="number"
                     step="0.01"
+                    min="0"
                     className="form-control"
                     value={standaloneDeposit}
-                    onChange={(e) => setStandaloneDeposit(e.target.value)}
+                    onChange={(e) => {
+                      setStandaloneDeposit(e.target.value);
+                      setStandaloneConfirmed(false);
+                    }}
                   />
                   {submittedAccount && (standaloneDeposit === '' || Number(standaloneDeposit) < 0) && (
-                    <div className="error-message">Initial deposit cannot be negative.</div>
+                    <div className="error-message">Opening deposit cannot be negative.</div>
                   )}
                 </div>
+                {Number(standaloneDeposit) > 0 && (
+                  <div className="form-group">
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontWeight: 500 }}>
+                      <input
+                        type="checkbox"
+                        checked={standaloneConfirmed}
+                        onChange={(e) => setStandaloneConfirmed(e.target.checked)}
+                      />
+                      <span>I confirm cash/deposit of <strong>₹{formatAmount(Number(standaloneDeposit))}</strong> has been received.</span>
+                    </label>
+                  </div>
+                )}
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={closeModals}>Cancel</button>

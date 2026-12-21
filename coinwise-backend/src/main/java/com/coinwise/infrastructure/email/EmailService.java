@@ -143,6 +143,32 @@ public class EmailService {
         return sendEmail(toEmail, subject, htmlContent, "welcome set-password link for " + toEmail + " -> " + setPasswordLink);
     }
 
+    public boolean sendOnboardingOtpEmail(String toEmail, String otp) {
+        String subject = "Verify Your Email — Coinwise Account Opening";
+        String htmlContent = """
+                <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; background: #F5F4F0; padding: 28px;">
+                  <div style="background: #111C18; padding: 22px 28px; border-radius: 10px 10px 0 0; border-bottom: 3px solid #B5945B;">
+                    <span style="color: #FFFFFF; font-size: 18px; font-weight: 700; letter-spacing: 1.5px;">COINWISE</span>
+                    <span style="color: #C9A96E; font-size: 10px; font-weight: 600; letter-spacing: 2px; margin-left: 8px;">PRIVATE BANKING</span>
+                  </div>
+                  <div style="background: #FFFFFF; padding: 28px; border: 1px solid #E5E2DA; border-top: none; border-radius: 0 0 10px 10px; color: #1A2420;">
+                    <h2 style="margin: 0 0 10px; font-size: 19px; color: #1C4535;">Confirm Your Email Address</h2>
+                    <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6;">
+                      A Coinwise Bank Officer is opening an account with this email address. Please share the verification code below <strong>only</strong> if you requested this account.
+                    </p>
+                    <div style="text-align: center; background: #111C18; color: #FFFFFF; padding: 18px; border-radius: 8px; letter-spacing: 10px; font-size: 28px; font-weight: 700; font-family: monospace; margin: 20px 0;">
+                      %s
+                    </div>
+                    <p style="margin: 0; font-size: 12.5px; color: #5C6862; line-height: 1.5;">
+                      This code expires in <strong>10 minutes</strong>. If you did not authorize opening a Coinwise account, do not share this code.
+                    </p>
+                  </div>
+                </div>
+                """.formatted(otp);
+
+        return sendEmail(toEmail, subject, htmlContent, "onboarding email OTP for " + toEmail);
+    }
+
     private boolean sendEmail(String toEmail, String subject, String htmlContent, String fallbackLog) {
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("BREVO_API_KEY is not configured. Email skipped (dev mode): {}", fallbackLog);

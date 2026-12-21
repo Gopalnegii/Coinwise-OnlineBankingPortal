@@ -96,10 +96,18 @@ public class CustomerService {
         user.setCreatedAt(LocalDateTime.now());
         UserEntity savedUser = userRepository.save(user);
 
-        // 2. Create and save CustomerEntity with masked KYC info
+        // 2. Create and save CustomerEntity with validated & masked PAN + Aadhaar (always starts PENDING)
+        String panMasked = StringUtils.hasText(request.getPanNumber())
+                ? KycUtil.validateAndMaskIdNumber("PAN", request.getPanNumber())
+                : null;
+        String aadhaarMasked = StringUtils.hasText(request.getAadhaarNumber())
+                ? KycUtil.validateAndMaskIdNumber("AADHAAR", request.getAadhaarNumber())
+                : null;
+
+        // Backwards-compatibility if legacy kycIdType/kycIdNumber fields are sent
         String kycIdType = KycUtil.normalizeIdType(request.getKycIdType());
         String kycIdMasked = (kycIdType != null && StringUtils.hasText(request.getKycIdNumber()))
-                ? KycUtil.maskIdNumber(kycIdType, request.getKycIdNumber())
+                ? KycUtil.validateAndMaskIdNumber(kycIdType, request.getKycIdNumber())
                 : null;
 
         CustomerEntity customer = new CustomerEntity();
@@ -110,7 +118,10 @@ public class CustomerService {
         customer.setDateOfBirth(request.getDateOfBirth());
         customer.setKycIdType(kycIdType);
         customer.setKycIdMasked(kycIdMasked);
-        customer.setKycStatus(kycIdMasked != null ? "VERIFIED" : "PENDING");
+        customer.setPanMasked(panMasked);
+        customer.setAadhaarMasked(aadhaarMasked);
+        // Never auto-mark VERIFIED from offline format checks alone; officer must explicitly verify documents
+        customer.setKycStatus("PENDING");
         customer.setCreatedAt(LocalDateTime.now());
         CustomerEntity savedCustomer = customerRepository.save(customer);
 
@@ -244,6 +255,8 @@ public class CustomerService {
         resp.setAccountId(accountOpt.map(BankAccountEntity::getAccountId).orElse(null));
         resp.setKycIdType(customer.getKycIdType());
         resp.setKycIdMasked(customer.getKycIdMasked());
+        resp.setPanMasked(customer.getPanMasked());
+        resp.setAadhaarMasked(customer.getAadhaarMasked());
         resp.setKycStatus(customer.getKycStatus() != null ? customer.getKycStatus() : "PENDING");
         return resp;
     }
