@@ -11,29 +11,34 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Transactional email sender using Brevo HTTP API (compatible with Render free tier where SMTP ports are blocked).
+ * Transactional email sender using Mailjet Send API v3.1 (HTTP API — compatible with Render free tier).
  */
 @Service
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
-    private static final String BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
+    private static final String MAILJET_API_URL = "https://api.mailjet.com/v3.1/send";
 
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
-    @Value("${BREVO_API_KEY:}")
+    @Value("${MAILJET_API_KEY:}")
     private String apiKey;
 
-    @Value("${BREVO_SENDER_EMAIL:noreply@coinwise.com}")
+    @Value("${MAILJET_SECRET_KEY:}")
+    private String secretKey;
+
+    @Value("${MAILJET_SENDER_EMAIL:noreply@coinwise.com}")
     private String senderEmail;
 
-    @Value("${BREVO_SENDER_NAME:Coinwise Bank}")
+    @Value("${MAILJET_SENDER_NAME:Coinwise Bank}")
     private String senderName;
 
     public EmailService(ObjectMapper objectMapper) {
@@ -170,23 +175,27 @@ public class EmailService {
     }
 
     private boolean sendEmail(String toEmail, String subject, String htmlContent, String fallbackLog) {
-        if (apiKey == null || apiKey.isBlank()) {
-            log.warn("BREVO_API_KEY is not configured. Email skipped (dev mode): {}", fallbackLog);
+        if (apiKey == null || apiKey.isBlank() || secretKey == null || secretKey.isBlank()) {
+            log.warn("MAILJET_API_KEY / MAILJET_SECRET_KEY not configured. Email skipped (dev mode): {}", fallbackLog);
             return false;
         }
 
         try {
-            Map<String, Object> body = Map.of(
-                    "sender", Map.of("name", senderName, "email", senderEmail),
-                    "to", List.of(Map.of("email", toEmail)),
-                    "subject", subject,
-                    "htmlContent", htmlContent
+            String credentials = apiKey.trim() + ":" + secretKey.trim();
+            String basicAuth = "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+
+            Map<String, Object> message = Map.of(
+                    "From", Map.of("Email", senderEmail.trim(), "Name", senderName.trim()),
+                    "To", List.of(Map.of("Email", toEmail)),
+                    "Subject", subject,
+                    "HTMLPart", htmlContent
             );
+            Map<String, Object> body = Map.of("Messages", List.of(message));
 
             String json = objectMapper.writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(BREVO_API_URL))
-                    .header("api-key", apiKey.trim())
+                    .uri(URI.create(MAILJET_API_URL))
+                    .header("Authorization", basicAuth)
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
                     .timeout(Duration.ofSeconds(15))
@@ -195,16 +204,16 @@ public class EmailService {
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                log.info("Email sent via Brevo from '{}' to '{}' (status {}, response={})",
+                log.info("Email sent via Mailjet from '{}' to '{}' (status {}, response={})",
                         senderEmail, toEmail, response.statusCode(), response.body());
                 return true;
             }
 
-            log.error("Brevo API returned status {} from '{}' to '{}': {}",
+            log.error("Mailjet API returned status {} from '{}' to '{}': {}",
                     response.statusCode(), senderEmail, toEmail, response.body());
             return false;
         } catch (Exception ex) {
-            log.error("Failed to send email via Brevo to {}: {}", toEmail, ex.getMessage());
+            log.error("Failed to send email via Mailjet to {}: {}", toEmail, ex.getMessage());
             return false;
         }
     }

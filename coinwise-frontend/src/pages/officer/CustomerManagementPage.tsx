@@ -599,7 +599,7 @@ export const CustomerManagementPage: React.FC = () => {
                             className="btn btn-secondary btn-xs"
                             disabled={actionBusyId === cust.customerId}
                             onClick={() => handleResendWelcome(cust)}
-                            title="Send a fresh 24-hour Set-Password link via Brevo"
+                            title="Send a fresh 24-hour Set-Password link via email"
                           >
                             Send Link
                           </button>
@@ -826,7 +826,7 @@ export const CustomerManagementPage: React.FC = () => {
                     <div className="review-row"><span className="label">Customer</span><span className="val">{fullName}</span></div>
                     <div className="review-row"><span className="label">Username / Email</span><span className="val">{username} · {email}</span></div>
                     <div className="review-row"><span className="label">KYC Status</span><span className="val">PENDING (Officer Review)</span></div>
-                    <div className="review-row"><span className="label">Password Setup</span><span className="val text-success">Emailed via Brevo (24h link)</span></div>
+                    <div className="review-row"><span className="label">Password Setup</span><span className="val text-success">Emailed via Mailjet (24h link)</span></div>
                   </div>
                 </form>
               )}

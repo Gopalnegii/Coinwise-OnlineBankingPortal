@@ -411,7 +411,7 @@ export const FundTransferPage: React.FC = () => {
               <div className="otp-section-sub">
                 {emailDelivered
                   ? <>We sent a 6-digit code to <strong>{maskedEmail}</strong> (valid for 5 min).</>
-                  : <>Email delivery is not configured yet. Please configure <code>BREVO_API_KEY</code> on the server.</>}
+                  : <>Email delivery is not configured yet. Please configure <code>MAILJET_API_KEY</code> and <code>MAILJET_SECRET_KEY</code> on the server.</>}
               </div>
 
               <div className="otp-grid">
